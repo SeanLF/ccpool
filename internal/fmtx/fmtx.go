@@ -1,6 +1,3 @@
-// Package fmtx holds the display formatters shared across commands (statusline, warn, and the
-// on-demand readouts): token-size abbreviation and the coarse duration phrasing. Kept together so
-// every command prints the same shapes.
 package fmtx
 
 import (
@@ -9,7 +6,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/rb"
 )
 
-// Size abbreviates a token count as "1M" / "200k"; "" for a non-positive value (Ruby fmt_size).
 func Size(n float64) string {
 	if n <= 0 {
 		return ""
@@ -20,8 +16,6 @@ func Size(n float64) string {
 	return fmt.Sprintf("%dk", rb.RoundToInt(n/1000.0))
 }
 
-// Dur is the coarse countdown phrasing ("5d 10h" / "3h 20m" / "now"), matching CCPool.dur. Distinct
-// from the statusline meter's tighter fmt_dur ("1h0m"); this one reads for prose and the preview.
 func Dur(secs int64) string {
 	if secs <= 0 {
 		return "now"

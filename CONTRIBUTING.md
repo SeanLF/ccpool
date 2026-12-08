@@ -36,7 +36,7 @@ the same pattern to stage fixtures. Refresh goldens after an intentional change 
 
 ## Style
 
-`AGENTS.md` covers it: fail-open on the hot path, one concern per file, terse why-comments, no em
+`AGENTS.md` covers it: fail-open on the hot path, one concern per file, no code comments (the why goes in the commit), no em
 dashes, conventional commits (no emoji, explain *why*). Match the surrounding code.
 
 ## AI assistance

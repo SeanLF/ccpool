@@ -15,33 +15,24 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// The committed goldens (conformance/golden/, Go-defined) are the bar: for each fixture we run the Go
-// Run against a staged settings path, then diff the captured stdout, the exit status, whether the path
-// is still a symlink, and the resulting settings.json bytes against the golden. Byte-identical output
-// AND resulting file is the bar; refresh via CCPOOL_UPDATE_GOLDEN=1 after an intentional change.
-
 type initFixture struct {
 	Name     string            `json:"name"`
 	Now      json.Number       `json:"now"`
 	Argv     []string          `json:"argv"`
 	Env      map[string]string `json:"env"`
-	Kind     string            `json:"kind"` // fresh | regular | symlink
+	Kind     string            `json:"kind"`
 	Settings *string           `json:"settings"`
 	Dangling bool              `json:"dangling"`
 }
 
-// initEnvKeys are cleared before each case so fixtures don't leak env into one another.
 var initEnvKeys = []string{"CCPOOL_CCUSAGE_CMD", "CCPOOL_SETTINGS", "CCPOOL_HOME", "CCPOOL_DB", "CCPOOL_SKILLS_DIR"}
 
 func TestInitConformance(t *testing.T) {
-	// Pin the zone (the preview's fmt_dur/pace math is local-zone sensitive; goldens captured under UTC).
 	time.Local = time.UTC
 	t.Setenv("TZ", "UTC")
 
 	root := repoRoot(t)
 
-	// Pin the launcher to the Ruby reference path so the wired command strings match. Ruby derives
-	// this from init.rb's __dir__ (= repo root); Go defaults to the running binary, so override it.
 	prev := launcherOverride
 	launcherOverride = filepath.Join(root, "bin", "ccpool")
 	t.Cleanup(func() { launcherOverride = prev })
@@ -54,24 +45,17 @@ func TestInitConformance(t *testing.T) {
 			for k, v := range fx.Env {
 				t.Setenv(k, v)
 			}
-			// Resolve the temp dir to its real path up front. macOS temp dirs live under a
-			// symlinked /var (-> /private/var); leaving that in place makes init's symlink detection
-			// fire for *every* case and leaks a "via symlink" line that Linux CI never produces.
-			// Deliberate symlink fixtures still create their own symlink below, so they're unaffected.
+
 			dir := t.TempDir()
 			if real, err := filepath.EvalSymlinks(dir); err == nil {
 				dir = real
 			}
 			settingsPath := filepath.Join(dir, "settings.json")
 			t.Setenv("CCPOOL_SETTINGS", settingsPath)
-			// Isolate the store to an empty temp home so the statusline preview finds no snapshot and
-			// prints only its header (the preview render itself isn't under test here), never the dev's
-			// real ~/.ccpool. The DB path stays absent -> store.Open creates an empty DB -> no snapshot.
+
 			t.Setenv("CCPOOL_HOME", dir)
 			t.Setenv("CCPOOL_DB", filepath.Join(dir, "ccpool.db"))
-			// Guard: point the skills dir at the temp home too, so a leaked skillContent can never
-			// install into the dev's real ~/.claude/skills. (skillContent is empty here anyway, so no
-			// skill line renders and the goldens are unaffected.)
+
 			t.Setenv("CCPOOL_SKILLS_DIR", filepath.Join(dir, "skills"))
 
 			now, err := fx.Now.Int64()
@@ -89,12 +73,11 @@ func TestInitConformance(t *testing.T) {
 	}
 }
 
-// stageFixture sets up the initial filesystem state a fixture describes.
 func stageFixture(t *testing.T, fx initFixture, dir, settingsPath string) {
 	t.Helper()
 	switch fx.Kind {
 	case "fresh":
-		// no file
+
 	case "regular":
 		if err := os.WriteFile(settingsPath, []byte(deref(fx.Settings)), 0o644); err != nil {
 			t.Fatalf("stage regular: %v", err)
@@ -102,7 +85,7 @@ func stageFixture(t *testing.T, fx initFixture, dir, settingsPath string) {
 	case "symlink":
 		target := filepath.Join(dir, "target.json")
 		if fx.Dangling {
-			target = filepath.Join(dir, "no-such-target.json") // deliberately not created
+			target = filepath.Join(dir, "no-such-target.json")
 		} else if err := os.WriteFile(target, []byte(deref(fx.Settings)), 0o644); err != nil {
 			t.Fatalf("stage symlink target: %v", err)
 		}
@@ -114,8 +97,6 @@ func stageFixture(t *testing.T, fx initFixture, dir, settingsPath string) {
 	}
 }
 
-// inspect reports the settings path's symlink/exists state and its bytes (via the path, following a
-// symlink), matching what the Ruby oracle reports.
 func inspect(path string) (isSymlink, exists bool, body []byte) {
 	if fi, err := os.Lstat(path); err == nil {
 		isSymlink = fi.Mode()&os.ModeSymlink != 0
@@ -127,8 +108,6 @@ func inspect(path string) (isSymlink, exists bool, body []byte) {
 	return isSymlink, exists, body
 }
 
-// captureStdout redirects os.Stdout for the duration of fn and returns what it wrote plus a Ruby-
-// style exit code (1 when fn returns an error, since Init.run's abort paths exit 1).
 func captureStdout(fn func() error) (string, int) {
 	r, w, _ := os.Pipe()
 	old := os.Stdout
@@ -168,8 +147,6 @@ func deref(s *string) string {
 	return *s
 }
 
-// --- prune_history conformance ---
-
 type pruneFixture struct {
 	Name     string      `json:"name"`
 	Now      json.Number `json:"now"`
@@ -177,8 +154,6 @@ type pruneFixture struct {
 	Hist     string      `json:"hist"`
 }
 
-// Prune deletes rows older than keepDays. The store makes this a DELETE, so we assert against the DB's
-// own ground truth: the removed count equals the rows below the cutoff, and none remain below it.
 func TestPruneHistoryConformance(t *testing.T) {
 	root := repoRoot(t)
 
@@ -207,7 +182,7 @@ func TestPruneHistoryConformance(t *testing.T) {
 			cutoff := now - int64(keepDays*86400)
 			before := countHist(t, dbPath, nil)
 			wantRemoved := 0
-			if keepDays > 0 { // keepDays<=0 keeps everything
+			if keepDays > 0 {
 				wantRemoved = countHist(t, dbPath, &cutoff)
 			}
 
@@ -235,7 +210,6 @@ func TestPruneHistoryConformance(t *testing.T) {
 	}
 }
 
-// countHist counts history rows in the DB; when below != nil, only rows with t < *below.
 func countHist(t *testing.T, dbPath string, below *int64) int {
 	t.Helper()
 	d, err := sql.Open("sqlite", dbPath)
@@ -279,8 +253,6 @@ func loadPruneFixtures(t *testing.T, path string) []pruneFixture {
 	return fs
 }
 
-// initEnvelope serializes the init result the same way init_oracle.rb does (NUL-separated:
-// stdout, exit code, is-symlink bit, exists bit, settings bytes) so one golden captures every field.
 func initEnvelope(out string, code int, isSymlink, exists bool, body []byte) []byte {
 	var buf bytes.Buffer
 	buf.WriteString(out)
@@ -302,11 +274,6 @@ func bit(b bool) string {
 	return "0"
 }
 
-// normInitPaths tokenizes the two machine-specific strings in init's stdout so the golden is
-// portable: the launcher path (<repo>/bin/ccpool, absolute and dev-specific) becomes <CCPOOL>, and
-// the per-run temp settings dir ("wiring plan for <path>", "real target: <path>") becomes <DIR>.
-// The same substitution runs on both sides, so a diff in any real content still surfaces. The
-// resolved dir form (a prefix superset of dir) is replaced first, else the plain-dir pass mangles it.
 func normInitPaths(b []byte, dir, launcher string) []byte {
 	if launcher != "" {
 		b = bytes.ReplaceAll(b, []byte(launcher), []byte("<CCPOOL>"))

@@ -6,11 +6,6 @@ import (
 	"testing"
 )
 
-// FuzzBlocksParse fuzzes the ccusage blocks parse path (the JSON decode + blocksArray extraction +
-// per-block field reads that ccusageBlocks runs on ccusage's output). ccusage output is external
-// and can be malformed; this parse feeds the $ calibration that the statusline's detached
-// warm-up computes, so a panic here would surface on the fail-open path. In-package so the unexported helpers are reachable
-// without shelling out to a fake ccusage on every iteration.
 func FuzzBlocksParse(f *testing.F) {
 	seeds := []string{
 		`{"blocks":[{"startTime":"2024-07-03T07:46:40Z","endTime":"2024-07-03T09:46:40Z","costUSD":150,"models":["claude-opus-4"],"isGap":false}]}`,
@@ -42,7 +37,7 @@ func FuzzBlocksParse(f *testing.F) {
 		if arr == nil {
 			return
 		}
-		// Replicate ccusageBlocks' per-block field reads (the parse path under test).
+
 		var blocks []block
 		for _, item := range arr {
 			b, ok := item.(map[string]any)
@@ -67,7 +62,7 @@ func FuzzBlocksParse(f *testing.F) {
 			}
 			blocks = append(blocks, block{s: s, e: e, cost: c})
 		}
-		// And the consumer that reads them, over a couple of arbitrary windows.
+
 		_ = costBetween(blocks, now-week, now)
 		_ = costBetween(blocks, now, now-week)
 	})

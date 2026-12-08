@@ -8,9 +8,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// The full auto-recovery: seed history, roll a backup, corrupt the DB header (the case that used to
-// silently wipe), reopen -> Open heals to a fresh DB WITH the history restored from the .bak, and drops
-// a breadcrumb so commands know a recovery happened.
 func TestOpenHealsFromBackup(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "ccpool.db")
@@ -31,12 +28,10 @@ func TestOpenHealsFromBackup(t *testing.T) {
 	}
 	s.Close()
 
-	// Corrupt the DB header so the schema probe at Open fails (the auto-wipe/self-heal path).
 	if err := os.WriteFile(dbPath, make([]byte, 100), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Reopen: heals to a fresh DB, restores history from the .bak, drops the breadcrumb.
 	h, hst := store.Open()
 	if hst != store.StateOK || h == nil {
 		t.Fatalf("heal open = %v", hst)
@@ -58,8 +53,6 @@ func TestOpenHealsFromBackup(t *testing.T) {
 	}
 }
 
-// No backup present: Open still heals (empty), drops the breadcrumb with 0 restored so the user is
-// still told corruption happened (and doctor can salvage the quarantine).
 func TestOpenHealsWithoutBackup(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "ccpool.db")

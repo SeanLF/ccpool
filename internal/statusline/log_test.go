@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// The anomaly log must stay capped AND carry structured, greppable records, even when a persistent
-// schema drift makes a frequently-rendering statusline log on every draw. Also proves it honours the
-// CCPOOL_STATUSLINE_LOG override (resolved per write, not cached).
 func TestDiagCapsAndStructures(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "statusline.log")
 	t.Setenv("CCPOOL_STATUSLINE_LOG", path)

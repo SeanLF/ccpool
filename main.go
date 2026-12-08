@@ -1,7 +1,3 @@
-// Command ccpool helps get the most out of a fixed Claude subscription pool.
-//
-// One static Go binary; the durable interop boundary is the on-disk SQLite store
-// (see internal/store). main dispatches on os.Args[1]; bare invocation -> status.
 package main
 
 import (
@@ -25,17 +21,12 @@ import (
 	"github.com/SeanLF/ccpool/internal/warn"
 )
 
-// Build metadata, injected at release time by GoReleaser via -ldflags -X.
-// Defaults keep `go run`/`go install` builds honest ("dev") rather than blank.
 var (
 	version = "dev"
 	commit  = "none"
 	date    = "unknown"
 )
 
-// checkingUsageSkill is the bundled Claude Code skill `ccpool init` installs into ~/.claude/skills/.
-// Embedded from the canonical source so the binary carries it (brew/go-install ship only the binary).
-//
 //go:embed skills/checking-usage/SKILL.md
 var checkingUsageSkill []byte
 
@@ -43,20 +34,14 @@ func main() {
 	os.Exit(dispatch(os.Args[1:]))
 }
 
-// dispatch is the command core, kept separate from main so it is testable and returns an exit code.
-// Hot-path hooks (statusline, warn) fail OPEN via recover; on-demand commands fail LOUD (non-zero).
 func dispatch(args []string) int {
 	now := time.Now().Unix()
 
-	// Bare invocation -> status (Ruby `when "status", nil`).
 	cmd := ""
 	if len(args) > 0 {
 		cmd = args[0]
 	}
 
-	// `ccpool <cmd> --help` / `-h` prints that command's detailed help (hand-rolled, no cobra).
-	// Guard the slice: bare `ccpool` (no args) has no flags to check, and args[1:] on an empty argv
-	// panics (slice bounds [1:0]) -- the default-to-status path must not crash.
 	if len(args) > 0 && wantsHelp(args[1:]) {
 		if h, ok := commandHelp[cmd]; ok {
 			fmt.Println(h)
@@ -76,7 +61,7 @@ func dispatch(args []string) int {
 		embed := hasFlag(args[1:], "--embed") || hasFlag(args[1:], "--compact")
 		statusline.Command(now, embed)
 		return 0
-	case "__warm-calib": // internal: detached background $/1% warm-up (see statusline warm)
+	case "__warm-calib":
 		statusline.WarmCalib(now)
 		return 0
 	case "warn":
@@ -85,12 +70,12 @@ func dispatch(args []string) int {
 	case "run":
 		if err := run.Run(args[1:], now); err != nil {
 			if errors.Is(err, run.ErrUsage) {
-				return 2 // usage already printed to stderr
+				return 2
 			}
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		return 0 // unreachable on success: Run exec's the child
+		return 0
 	case "review":
 		analyzer.ReviewCommand(args[1:], now)
 		return 0
@@ -103,12 +88,7 @@ func dispatch(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		// Seed ~/.ccpool/ccpool.json too (fill-missing-only via Merge, so re-running init is
-		// idempotent and never clobbers a value the user already set in the file). This is a
-		// best-effort bonus on top of init's real job (hook wiring, already done above): print
-		// whatever configcmd.Init reports (including a corrupt-file warning) but don't let its
-		// exit code override init's own -- a caller checking $? must be able to trust that init's
-		// exit code reflects hook wiring, not an unrelated config-seed failure.
+
 		lines, code := configcmd.Init(args[1:], now)
 		printLinesToCode(lines, code)
 		return 0
@@ -128,7 +108,6 @@ func dispatch(args []string) int {
 	}
 }
 
-// configCommand dispatches `ccpool config <show|init>`, args already past "config".
 func configCommand(args []string, now int64) int {
 	sub := ""
 	if len(args) > 0 {
@@ -151,8 +130,6 @@ func configCommand(args []string, now int64) int {
 	return code
 }
 
-// prune deletes stale snapshot rows, and with --history compacts the history rows too. One store open
-// serves both DELETEs (fail-open: a non-OK store prunes nothing).
 func prune(args []string, now int64) int {
 	s, _ := store.Open()
 	if s != nil {
@@ -175,11 +152,6 @@ func printLines(w io.Writer, lines []string) {
 	}
 }
 
-// printLinesToCode routes lines to stdout on success (code==0) or stderr otherwise -- the print
-// half of "print then return an exit code," shared by every call site below even though each
-// chooses its OWN return value afterward (e.g. "init" always returns 0 regardless of code; see its
-// call site's comment for why). Only the routing is shared; the exit-code decision stays local to
-// each caller so it can't blur.
 func printLinesToCode(lines []string, code int) {
 	w := os.Stdout
 	if code != 0 {

@@ -1,0 +1,8 @@
+id: no-prose-comments
+language: go
+severity: error
+message: Code comments are for tools only; put the why in a commit or docs/DECISIONS.md.
+rule:
+  kind: comment
+  not:
+    regex: '^//(go:|nolint|lint:ignore|line |export |extern |\s*Code generated .* DO NOT EDIT\.$)'

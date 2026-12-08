@@ -8,7 +8,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// Backup writes a last-known-good copy via VACUUM INTO; BackupIfStale gates on the kv timestamp.
 func TestBackupIfStaleGatesAndRolls(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "ccpool.db")
@@ -23,7 +22,6 @@ func TestBackupIfStaleGatesAndRolls(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// First run rolls the backup and leaves no temp behind.
 	if ran, err := s.BackupIfStale(1000, 86400); err != nil || !ran {
 		t.Fatalf("first BackupIfStale ran=%v err=%v, want ran=true", ran, err)
 	}
@@ -34,7 +32,6 @@ func TestBackupIfStaleGatesAndRolls(t *testing.T) {
 		t.Fatalf("backup temp files should be renamed away, found %v", tmps)
 	}
 
-	// Within the interval -> gated (no run). Past it -> runs again.
 	if ran, _ := s.BackupIfStale(1001, 86400); ran {
 		t.Fatal("BackupIfStale within interval should be gated")
 	}
@@ -42,7 +39,6 @@ func TestBackupIfStaleGatesAndRolls(t *testing.T) {
 		t.Fatal("BackupIfStale past interval should run")
 	}
 
-	// The backup is a valid, openable DB carrying the history (last-known-good, not a raw byte copy).
 	t.Setenv("CCPOOL_DB", dbPath+".bak")
 	b, bst := store.Open()
 	if bst != store.StateOK || b == nil {

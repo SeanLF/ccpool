@@ -918,3 +918,13 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   line), box-drawing weight contrast, "on track", "N under pace" (jargon), "budget" words and "used"
   (the arrow already marks the second number). Colour hysteresis at the yellow threshold is skipped:
   it only flips a colour now, and stateless keeps the hot path write-free.
+
+## No code comments in Go; only tool directives (2026-12-08)
+
+- Go source carries comments only for tools: `//go:` directives, `//nolint`, `//lint:ignore`,
+  generated-code headers. `make comments` (ast-grep, `.ast-grep/rules/no-comments.yml`) fails on
+  anything else; sqlc's generated `internal/store/db` is excluded since it is regenerated.
+- Why: prose beside code goes stale without failing anything. Decisions live here, the why of a
+  change lives in its commit, and both are append-only, so a reader can tell when each was true.
+- The ~1,800 removed comment lines are in this change's commit; `git show` it, or `git log -S`
+  on a line, to recover a rationale. Anything still load-bearing belongs in an entry here.

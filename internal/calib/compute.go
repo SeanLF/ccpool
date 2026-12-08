@@ -14,15 +14,11 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// $/1%-of-weekly self-calibration. Every dollar is delegated to ccusage (authoritative pricing,
-// never hand-rolled); the history log supplies the wk% deltas ccusage can't see. Pooled, Δ-weighted
-// over monotonic no-reset runs, Anthropic-only. Cached because ccusage is a slow subprocess.
-
 const (
-	ttlDefault        = 21600 // 6h
-	blocksTTL         = 120   // don't re-spawn ccusage on every idle read
+	ttlDefault        = 21600
+	blocksTTL         = 120
 	ccusageCmdDefault = "npx -y ccusage@20"
-	blocksKey         = "blocks" // kv row for the ccusage blocks cache ({raw,at}); regenerable
+	blocksKey         = "blocks"
 )
 
 func ttl() int {
@@ -36,9 +32,6 @@ func ccusageCmd() string {
 	return ccusageCmdDefault
 }
 
-// DollarPerPct returns the cached $/1% or recomputes it, refreshing the cache. (0,false) only when
-// it was never computable (no ccusage / no history) -> caller shows % without $. The store is threaded
-// in so the cache read/write and the wk-run history query share one open (nil store -> fail open).
 func DollarPerPct(s *store.Store, now int64, force bool) (float64, bool) {
 	cached := ReadCache(s)
 	if !force && cached != nil {
@@ -52,7 +45,7 @@ func DollarPerPct(s *store.Store, now int64, force bool) (float64, bool) {
 		WriteCache(s, dpp, now)
 		return dpp, true
 	}
-	// recompute failed: fall back to a stale cached value if present.
+
 	if cached != nil {
 		if f, ok := cachedDPP(cached); ok {
 			return f, true
@@ -61,8 +54,6 @@ func DollarPerPct(s *store.Store, now int64, force bool) (float64, bool) {
 	return 0, false
 }
 
-// Stale reports whether DollarPerPct would recompute (spawn ccusage) right now. Callers warm the
-// cache out-of-band so a render never blocks on the compute.
 func Stale(s *store.Store, now int64) bool {
 	c := ReadCache(s)
 	if c == nil {
@@ -75,8 +66,6 @@ func Stale(s *store.Store, now int64) bool {
 	return now-int64(at) >= int64(ttl())
 }
 
-// WriteCache persists the calibration to the kv table. Best-effort: a nil store or write error is
-// swallowed (fail open) -- the next read just recomputes.
 func WriteCache(s *store.Store, dpp float64, at int64) {
 	if s == nil {
 		return
@@ -91,8 +80,6 @@ func WriteCache(s *store.Store, dpp float64, at int64) {
 	_ = s.PutKV(calibKey, b)
 }
 
-// compute pools cost over the recent monotonic wk windows. (0,false) when there is no history (fresh
-// install; do not even spawn ccusage) or ccusage is unavailable.
 func compute(s *store.Store, now int64) (float64, bool) {
 	runs := wkRuns(s)
 	if len(runs) == 0 {
@@ -122,7 +109,6 @@ type block struct {
 	cost float64
 }
 
-// costBetween sums the Anthropic $ overlapping [t0, t1], prorated within each 5h block.
 func costBetween(blocks []block, t0, t1 int64) float64 {
 	total := 0.0
 	for _, b := range blocks {
@@ -135,8 +121,6 @@ func costBetween(blocks []block, t0, t1 int64) float64 {
 	return total
 }
 
-// CostSince is the Anthropic $ spent in [t0, t1] (for extrapolating a stale %). (0,false) if
-// ccusage is unavailable. The store is threaded in for the blocks cache read/write.
 func CostSince(s *store.Store, t0, t1 int64) (float64, bool) {
 	blocks, ok := ccusageBlocks(s, time.Now().Unix())
 	if !ok {
@@ -147,20 +131,14 @@ func CostSince(s *store.Store, t0, t1 int64) (float64, bool) {
 
 var anthropicRe = regexp.MustCompile(`(?i)claude|anthropic`)
 
-// ccusageBlocks returns the Anthropic-only 5h cost blocks. (nil,false) means ccusage is unavailable
-// or its shape changed (which is logged loud, then $ stays disabled rather than silently zeroed).
 func ccusageBlocks(s *store.Store, now int64) ([]block, bool) {
 	blocks, ok, shapeOK := decodeBlocks(ccusageRaw(s, now))
 	if !shapeOK {
-		// ccusage ran but the shape changed -> fail LOUD (don't silently zero the $).
 		os.Stderr.WriteString("[ccpool] ccusage (" + ccusageCmd() + ") returned an unexpected shape (no 'blocks' array); $ readout disabled until fixed\n")
 	}
 	return blocks, ok
 }
 
-// decodeBlocks is the quiet parse core shared by the compute path (which adds the loud shape warning)
-// and the cache-only capture path (which must stay silent on the hot path). shapeOK=false flags the
-// changed-shape case specifically, so only the caller that wants to warn does.
 func decodeBlocks(out string) (blocks []block, ok, shapeOK bool) {
 	if strings.TrimSpace(out) == "" {
 		return nil, false, true
@@ -173,7 +151,7 @@ func decodeBlocks(out string) (blocks []block, ok, shapeOK bool) {
 	}
 	arr := blocksArray(doc)
 	if arr == nil {
-		return nil, false, false // shape changed
+		return nil, false, false
 	}
 	for _, item := range arr {
 		b, ok := item.(map[string]any)
@@ -201,9 +179,6 @@ func decodeBlocks(out string) (blocks []block, ok, shapeOK bool) {
 	return blocks, true, true
 }
 
-// blocksCache decodes the kv blocks entry to its (raw, capturedAt). ("",0,false) on a nil store or a
-// cold/garbage cache. Callers layer their own freshness policy on `at`: ccusageRaw enforces the TTL, the
-// write-path reader ignores it. One place that knows the {raw,at} cache shape.
 func blocksCache(s *store.Store) (raw string, at float64, ok bool) {
 	if s == nil {
 		return "", 0, false
@@ -223,15 +198,12 @@ func blocksCache(s *store.Store) (raw string, at float64, ok bool) {
 	return raw, at, raw != ""
 }
 
-// CachedCumulativeCost sums the cumulative Anthropic $ from the CACHED ccusage blocks, to snapshot an
-// aligned cost alongside each wk% sample. Cache-only: it NEVER spawns ccusage (this runs on the
-// statusline write hot path; fail-open). (0,false) on a cold/absent/garbage cache.
 func CachedCumulativeCost(s *store.Store) (float64, bool) {
-	raw, _, ok := blocksCache(s) // cache-only: the write path never shells out
+	raw, _, ok := blocksCache(s)
 	if !ok {
 		return 0, false
 	}
-	blocks, ok, _ := decodeBlocks(raw) // quiet: no shape warning on the write path
+	blocks, ok, _ := decodeBlocks(raw)
 	if !ok {
 		return 0, false
 	}
@@ -242,8 +214,6 @@ func CachedCumulativeCost(s *store.Store) (float64, bool) {
 	return total, true
 }
 
-// allAnthropic reports whether the block's models are all Claude/Anthropic. An empty/absent models
-// list counts as Anthropic (mirrors Ruby: the reject only fires when models is non-empty).
 func allAnthropic(v any) bool {
 	models, ok := v.([]any)
 	if !ok || len(models) == 0 {
@@ -257,10 +227,6 @@ func allAnthropic(v any) bool {
 	return true
 }
 
-// blocksArray extracts the blocks list from ccusage's `blocks --json`: the doc itself if it is a bare
-// array, else doc["blocks"]. Nothing else -- no "first array-valued field" guess. ccusage@20 always
-// uses "blocks", so a rename should trip the caller's fail-LOUD probe (nil here) rather than silently
-// matching some unrelated array and misreading it as cost blocks.
 func blocksArray(doc any) []any {
 	if arr, ok := doc.([]any); ok {
 		return arr
@@ -273,17 +239,13 @@ func blocksArray(doc any) []any {
 	return nil
 }
 
-// ccusageRaw runs `<CCUSAGE> blocks --json` with a short file cache so tight staleness doesn't
-// re-spawn npx on every idle read. Shells out via `sh -c` exactly like the Ruby backtick so
-// CCPOOL_CCUSAGE_CMD's full command string (which the user owns, e.g. a wrapper with pipes) is
-// honoured; the input is user config, not untrusted data.
 func ccusageRaw(s *store.Store, now int64) string {
 	if raw, at, ok := blocksCache(s); ok && now-int64(at) < blocksTTL {
-		return raw // fresh cache hit
+		return raw
 	}
-	// sh -c on purpose: CCPOOL_CCUSAGE_CMD is the user's own command string, as the Ruby backtick was.
+
 	cmd := exec.Command("sh", "-c", ccusageCmd()+" blocks --json 2>/dev/null")
-	outBytes, _ := cmd.Output() // npx failure -> empty output -> caller fails open
+	outBytes, _ := cmd.Output()
 	raw := string(outBytes)
 	if s != nil && strings.TrimSpace(raw) != "" {
 		if b, err := json.Marshal(map[string]any{"raw": raw, "at": now}); err == nil {
@@ -298,25 +260,21 @@ type wkRun struct {
 	dw     float64
 }
 
-// windowCost is one weekly window's Anthropic $ and the wk% it consumed, for pooling $/1%.
 type windowCost struct {
 	cost, dw float64
 }
 
 const (
-	minRunDW      = 3    // a window must have consumed >= 3% to calibrate (integer-quantization floor)
-	minRunDT      = 3600 // ...over >= 1h
-	guardDropTol  = 2    // a drop this far below the running max is a real decrease, not +-1 read noise
-	guardDropDur  = 3600 // ...that persisting this long means the fixed-window assumption is violated
-	calibWindowsN = 3    // pool the last K windows (recency -> tracks Anthropic drift, not all history)
-	disagreeRatio = 3.0  // recent windows disagreeing beyond this => a regime shift; trust the newest
+	minRunDW      = 3
+	minRunDT      = 3600
+	guardDropTol  = 2
+	guardDropDur  = 3600
+	calibWindowsN = 3
+	disagreeRatio = 3.0
 )
 
 func calibWindows() int { return env.Int("CCPOOL_CALIB_WINDOWS", calibWindowsN) }
 
-// wkRuns reconstructs one calibration run per recent weekly window. The per-(boundary,minute) max-wk
-// aggregation is a SQL GROUP BY (store.WkPoints, over the FULL history); this builds a monotonic,
-// reset-clipped run per boundary and keeps only the last K (recency). Fail-soft: no store / no data.
 func wkRuns(s *store.Store) []wkRun {
 	if s == nil {
 		return nil
@@ -328,8 +286,6 @@ func wkRuns(s *store.Store) []wkRun {
 	return runsFromPoints(pts)
 }
 
-// runsFromPoints groups the boundary-then-minute-ordered points into windows, builds one run each, and
-// keeps the last K (recency). Split from wkRuns so the reconstruction is unit-testable without a store.
 func runsFromPoints(pts []store.WkPoint) []wkRun {
 	var runs []wkRun
 	for i := 0; i < len(pts); {
@@ -344,17 +300,12 @@ func runsFromPoints(pts []store.WkPoint) []wkRun {
 		i = j
 	}
 	if k := calibWindows(); k > 0 && len(runs) > k {
-		runs = runs[len(runs)-k:] // recency: the last K windows only
+		runs = runs[len(runs)-k:]
 	}
 	return runs
 }
 
-// boundaryRun builds one window's run: clip stale post-reset samples, reject a window that violates the
-// non-decreasing assumption (guard), then take the monotonic dw = max - first counted ONCE (the old
-// hard-fall split re-counted the reclimb after every spurious concurrent-read dip). (_,false) when the
-// window is too short/small or guarded out.
 func boundaryRun(pts []store.WkPoint, bnd int64) (wkRun, bool) {
-	// Clip: a sample still carrying this wk_reset after the reset epoch is stale (a lagging session).
 	var win []store.WkPoint
 	for _, p := range pts {
 		if p.Minute <= bnd {
@@ -364,7 +315,7 @@ func boundaryRun(pts []store.WkPoint, bnd int64) (wkRun, bool) {
 	if len(win) < 2 {
 		return wkRun{}, false
 	}
-	if hasSustainedDecrease(win) { // rolling-window / regime signal -> monotonic-max is unsafe here
+	if hasSustainedDecrease(win) {
 		return wkRun{}, false
 	}
 	first, last := win[0], win[len(win)-1]
@@ -379,9 +330,6 @@ func boundaryRun(pts []store.WkPoint, bnd int64) (wkRun, bool) {
 	return wkRun{t0: first.Minute, t1: last.Minute, dw: dw}, true
 }
 
-// hasSustainedDecrease reports whether used% falls meaningfully below its running max and stays there
-// past guardDropDur -- the signature of a rolling window or a mid-window regime change, as opposed to
-// the brief +-1 dips from concurrent reads that monotonic-max harmlessly absorbs.
 func hasSustainedDecrease(pts []store.WkPoint) bool {
 	rm := pts[0].Wk
 	var dipStart int64
@@ -401,9 +349,6 @@ func hasSustainedDecrease(pts []store.WkPoint) bool {
 	return false
 }
 
-// combineWindows turns the recent windows' (cost,dw) into a single $/1%: pool dw-weighted when they
-// agree, but on a sharp disagreement (a regime shift) trust the most-recent window rather than
-// averaging an old regime with the new one. Windows are chronological (last = newest).
 func combineWindows(wcs []windowCost) (float64, bool) {
 	if len(wcs) == 0 {
 		return 0, false
@@ -430,8 +375,6 @@ func combineWindows(wcs []windowCost) (float64, bool) {
 	return totCost / totDW, true
 }
 
-// --- small helpers ---
-
 func numField(m map[string]any, key string) (float64, bool) { return rb.Num(m[key]) }
 
 func cachedDPP(m map[string]any) (float64, bool) { return rb.Num(m["dpp"]) }
@@ -441,7 +384,6 @@ func str(v any) string {
 	return s
 }
 
-// parseTime parses an ISO8601 timestamp to unix seconds (Ruby Time.parse().to_i).
 func parseTime(s string) (int64, bool) {
 	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
 		if t, err := time.Parse(layout, s); err == nil {

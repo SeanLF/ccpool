@@ -37,7 +37,7 @@ func TestOpenSelfHealsCorruptDB(t *testing.T) {
 	if len(matches) == 0 {
 		t.Fatal("expected corrupt file quarantined aside")
 	}
-	// The recreated DB must be usable: a fresh Open over the healed file is StateOK again.
+
 	s2, st2 := store.Open()
 	if st2 != store.StateOK || s2 == nil {
 		t.Fatalf("reopen after heal = %v", st2)
@@ -45,7 +45,6 @@ func TestOpenSelfHealsCorruptDB(t *testing.T) {
 	s2.Close()
 }
 
-// A brand-new home dir that does not exist yet must be created, not error.
 func TestOpenCreatesMissingHomeDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "does", "not", "exist")
 	t.Setenv("CCPOOL_DB", filepath.Join(dir, "ccpool.db"))
@@ -56,8 +55,6 @@ func TestOpenCreatesMissingHomeDir(t *testing.T) {
 	s.Close()
 }
 
-// A path with URI-special characters (%, #) must resolve to the literal file, not be reinterpreted
-// by SQLite's URI parser into a different path. Regression guard for the DSN construction.
 func TestOpenResolvesURISpecialCharPath(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "cc%20po#l.db")
 	t.Setenv("CCPOOL_DB", dbPath)

@@ -11,10 +11,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/golden"
 )
 
-// The statusline render must stay byte-identical to the committed goldens (conformance/golden/,
-// Go-defined; ANSI included). For every fixture we render in Go and diff against its golden; a diff
-// is a regression until an intentional, reviewed change is refreshed via CCPOOL_UPDATE_GOLDEN=1.
-
 type fixture struct {
 	Name    string            `json:"name"`
 	Now     json.Number       `json:"now"`
@@ -22,7 +18,6 @@ type fixture struct {
 	Payload map[string]any    `json:"payload"`
 }
 
-// envKeys are every variable a fixture may set; cleared before each case so cases don't leak env.
 var envKeys = []string{
 	"NO_COLOR", "TERM", "CCPOOL_COLOR", "CCPOOL_BAR_COLOR", "CCPOOL_PACE_PROFILE",
 	"CCPOOL_WORK_DAYS", "CCPOOL_WAKE_HOURS", "CCPOOL_PACE_FLOOR",
@@ -30,8 +25,6 @@ var envKeys = []string{
 }
 
 func TestStatuslineConformance(t *testing.T) {
-	// Pin the zone: Go's .Local() must match the zone the goldens were captured under (UTC) so
-	// scheduled-profile pace math lines up. Fixed here rather than relying on the launch environment.
 	time.Local = time.UTC
 	t.Setenv("TZ", "UTC")
 
@@ -42,8 +35,7 @@ func TestStatuslineConformance(t *testing.T) {
 	for _, fx := range fixtures {
 		t.Run(fx.Name, func(t *testing.T) {
 			applyEnv(t, fx.Env)
-			// Neither render touches the store, but isolate ccpool's home anyway so a regression that
-			// starts reading it can't pick up the dev's real DB.
+
 			dir := t.TempDir()
 			t.Setenv("CCPOOL_HOME", dir)
 			t.Setenv("CCPOOL_DB", filepath.Join(dir, "ccpool.db"))
@@ -69,7 +61,7 @@ func loadFixtures(t *testing.T, path string) []fixture {
 		t.Fatalf("read fixtures: %v", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.UseNumber() // keep payload numbers as json.Number so int/float form survives (matches Ruby JSON.parse)
+	dec.UseNumber()
 	var fs []fixture
 	if err := dec.Decode(&fs); err != nil {
 		t.Fatalf("decode fixtures: %v", err)
@@ -77,10 +69,6 @@ func loadFixtures(t *testing.T, path string) []fixture {
 	return fs
 }
 
-// applyEnv clears every fixture-controlled key, then sets the ones this fixture specifies, then
-// isolates CCPOOL_CONFIG at a nonexistent path so config.Load() never picks up the dev's real
-// ~/.ccpool/ccpool.json. t.Setenv restores the prior value at test end. TZ is left pinned to UTC by
-// the parent test.
 func applyEnv(t *testing.T, env map[string]string) {
 	t.Helper()
 	for _, k := range envKeys {
@@ -90,10 +78,9 @@ func applyEnv(t *testing.T, env map[string]string) {
 	for k, v := range env {
 		t.Setenv(k, v)
 	}
-	t.Setenv("CCPOOL_CONFIG", filepath.Join(t.TempDir(), "no-config.json")) // isolate: never read the dev's real ~/.ccpool/ccpool.json
+	t.Setenv("CCPOOL_CONFIG", filepath.Join(t.TempDir(), "no-config.json"))
 }
 
-// repoRoot walks up from the test's working directory to the module root (the dir with go.mod).
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()

@@ -8,10 +8,6 @@ import (
 	"pgregory.net/rapid"
 )
 
-// GetWindow's contract is "newest plausible reset, max used% on it" -- the reconcile rule the whole
-// account-global % depends on. Over clean snapshots the result must be exactly the max reset and the
-// max used% among snapshots whose reset sits within the jitter tolerance of it. This is an oracle
-// property: it re-derives the expected answer independently of the implementation.
 func TestGetWindowReconcile(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		now := rapid.Int64Range(1_000_000_000, 2_000_000_000).Draw(t, "now")
@@ -22,7 +18,7 @@ func TestGetWindowReconcile(t *testing.T) {
 		resets := make([]int64, n)
 		snaps := make([]map[string]any, n)
 		for i := range n {
-			useds[i] = float64(rapid.IntRange(0, 100).Draw(t, "used")) // integral -> exact float equality
+			useds[i] = float64(rapid.IntRange(0, 100).Draw(t, "used"))
 			resets[i] = now + rapid.Int64Range(1, maxAhead).Draw(t, "resetAhead")
 			snaps[i] = map[string]any{"rate_limits": map[string]any{"seven_day": map[string]any{
 				"used_percentage": json.Number(strconv.FormatFloat(useds[i], 'f', -1, 64)),

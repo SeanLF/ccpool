@@ -8,8 +8,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// LoadSnapshots reads from the store now (not per-session files). A seeded temp DB must round-trip
-// through GetWindow/Weekly/FiveHour/DataAge to the same values the map-based reconcile always gave.
 func TestLoadSnapshotsFromStore(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "ccpool.db")
@@ -36,7 +34,7 @@ func TestLoadSnapshotsFromStore(t *testing.T) {
 		t.Fatalf("LoadSnapshots = %d rows, want 2", len(snaps))
 	}
 	wk, ok := Weekly(snaps, now)
-	if !ok || wk.Used != 62 { // max used% across the two sessions on the shared reset
+	if !ok || wk.Used != 62 {
 		t.Errorf("Weekly = %+v ok=%v, want Used 62", wk, ok)
 	}
 	fh, ok := FiveHour(snaps, now)
@@ -44,13 +42,11 @@ func TestLoadSnapshotsFromStore(t *testing.T) {
 		t.Errorf("FiveHour = %+v ok=%v, want Used 30", fh, ok)
 	}
 	age, ok := DataAge(snaps, now)
-	if !ok || age != now-1719999995 { // freshest captured_at across sessions
+	if !ok || age != now-1719999995 {
 		t.Errorf("DataAge = %d ok=%v, want %d", age, ok, now-1719999995)
 	}
 }
 
-// A store that never got a snapshot (fresh install / warm-up) yields no snapshots, and a nil store
-// (open failed) fails open to the same empty result.
 func TestLoadSnapshotsEmptyStore(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("CCPOOL_HOME", dir)
@@ -68,17 +64,11 @@ func TestLoadSnapshotsEmptyStore(t *testing.T) {
 	}
 }
 
-// Snapshots from different sessions freeze resets_at at different render moments, so the SAME window's
-// reset wobbles a few seconds between them (the A0 jitter). GetWindow must bucket resets within the
-// tolerance of the max and take the max used% across the bucket; a strict max otherwise lands on a
-// lone outlier snapshot and under-reports usage (the higher-used% snapshot with a 4s-earlier reset is
-// silently dropped).
 func TestGetWindowBucketsJitteredReset(t *testing.T) {
 	const now, reset = 1720000000, 1720300000
 	snaps := []map[string]any{
-		// freshest usage, but its reset sits 4s BELOW the outlier's
 		{"rate_limits": map[string]any{"seven_day": map[string]any{"used_percentage": json.Number("62"), "resets_at": json.Number("1720300000")}}},
-		// a lone snapshot holding the strict-max reset with STALE (lower) usage
+
 		{"rate_limits": map[string]any{"seven_day": map[string]any{"used_percentage": json.Number("41"), "resets_at": json.Number("1720300004")}}},
 	}
 

@@ -14,24 +14,17 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// The status + check readouts must stay byte-identical to the committed goldens (conformance/golden/,
-// Go-defined). For every fixture we stage the same snapshots + history + calibration/ccusage, run the
-// Go readout, and diff it against its golden; a diff is a regression until an intentional, reviewed
-// output change is refreshed via CCPOOL_UPDATE_GOLDEN=1.
-
 type readoutFixture struct {
 	Name     string            `json:"name"`
 	Now      json.Number       `json:"now"`
 	Env      map[string]string `json:"env"`
 	Snaps    []map[string]any  `json:"snaps"`
-	Hist     string            `json:"hist"`          // history JSONL body seeded into the store DB; empty -> empty DB
-	DbUnbr   bool              `json:"db_unreadable"` // force a non-OK store read (CCPOOL_DB -> a dir): the whole store (snapshots + history) is unreadable
-	CalibDPP *json.Number      `json:"calib_dpp"`     // seed the $/1% cache; nil -> no cache
-	Blocks   string            `json:"blocks"`        // fake-ccusage blocks JSON (for CostSince)
+	Hist     string            `json:"hist"`
+	DbUnbr   bool              `json:"db_unreadable"`
+	CalibDPP *json.Number      `json:"calib_dpp"`
+	Blocks   string            `json:"blocks"`
 }
 
-// readoutEnvKeys are every CCPOOL_* knob a fixture may set; cleared before each case so cases don't
-// leak env into one another.
 var readoutEnvKeys = []string{
 	"CCPOOL_CHECK_SES_FULL", "CCPOOL_CHECK_SES_SOON_SECS", "CCPOOL_CHECK_WEEKLY_LOW",
 	"CCPOOL_CHECK_STALE_SECS", "CCPOOL_PACE_MARGIN", "CCPOOL_COAST_SECS", "CCPOOL_CHECK_IDLE_WARN_H",
@@ -55,10 +48,7 @@ func TestCheckConformance(t *testing.T) {
 	})
 }
 
-// runReadoutConformance drives one fixture file: stage each case, render Go via goRender, and diff
-// byte-for-byte against the committed golden (which names the output family: "status" or "check").
 func runReadoutConformance(t *testing.T, which, fixturesFile string, goRender func(int64) string) {
-	// Pin the zone: check's %Z line and the scheduled-profile pace depend on it (goldens captured under UTC).
 	time.Local = time.UTC
 	t.Setenv("TZ", "UTC")
 
@@ -87,18 +77,10 @@ func runReadoutConformance(t *testing.T, which, fixturesFile string, goRender fu
 	}
 }
 
-// stageReadout writes the shared inputs (snapshots, history, blocks fixture) into a temp dir and
-// points the Go process env at them. Everything ccpool-owned (snapshots, history, calibration, blocks)
-// lives in the isolated CCPOOL_DB store; only the fake-ccusage input remains a file.
 func stageReadout(t *testing.T, fx readoutFixture, fakeCmd string) {
 	t.Helper()
 	inputDir := t.TempDir()
 
-	// Snapshots AND history now live in the one store DB. Point CCPOOL_DB at an isolated temp DB so the
-	// readout never touches the dev's real ~/.ccpool. db_unreadable makes that path a directory, so
-	// store.Open returns a non-OK state and the WHOLE store (snapshots + history together) is unreadable
-	// -- the unified-store reality: there is no "snapshots readable but history not" split anymore.
-	// Otherwise seed the fixture's snapshots (structured objects + any verbatim raw bodies) and history.
 	dbPath := filepath.Join(inputDir, "ccpool.db")
 	switch {
 	case fx.DbUnbr:
@@ -126,14 +108,9 @@ func stageReadout(t *testing.T, fx readoutFixture, fakeCmd string) {
 		}
 	}
 
-	// Blocks fixture for the fake ccusage (always present so CCUSAGE_FIXTURE resolves; empty -> the
-	// fake emits nothing -> ccusage "unavailable").
 	blocksPath := filepath.Join(inputDir, "blocks.json")
 	writeFile(t, blocksPath, fx.Blocks)
 
-	// The calibration + blocks caches are kv rows in the store now, so the only calibration staging is
-	// seeding kv 'calibration' into the isolated DB. A db_unreadable case has no real DB to seed (and
-	// no CalibDPP anyway); a case with no CalibDPP leaves the row absent -> no $.
 	if !fx.DbUnbr && fx.CalibDPP != nil {
 		blob := `{"dpp":` + fx.CalibDPP.String() + `,"at":` + fx.Now.String() + `}`
 		if err := store.SeedKV(dbPath, "calibration", []byte(blob)); err != nil {
@@ -142,8 +119,8 @@ func stageReadout(t *testing.T, fx readoutFixture, fakeCmd string) {
 	}
 
 	t.Setenv("CCPOOL_DB", dbPath)
-	t.Setenv("CCPOOL_HOME", inputDir)                                    // isolate every ~/.ccpool-derived path off the dev's real state
-	t.Setenv("CCPOOL_CONFIG", filepath.Join(inputDir, "no-config.json")) // isolate: never read the dev's real ~/.ccpool/ccpool.json
+	t.Setenv("CCPOOL_HOME", inputDir)
+	t.Setenv("CCPOOL_CONFIG", filepath.Join(inputDir, "no-config.json"))
 	t.Setenv("CCPOOL_CCUSAGE_CMD", fakeCmd)
 	t.Setenv("CCUSAGE_FIXTURE", blocksPath)
 }
@@ -155,7 +132,7 @@ func loadReadoutFixtures(t *testing.T, path string) []readoutFixture {
 		t.Fatalf("read fixtures: %v", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.UseNumber() // keep snapshot/history numbers as json.Number (matches Ruby JSON.parse int/float)
+	dec.UseNumber()
 	var fs []readoutFixture
 	if err := dec.Decode(&fs); err != nil {
 		t.Fatalf("decode fixtures: %v", err)

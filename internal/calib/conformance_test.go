@@ -12,12 +12,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// The $/1% calibration must match the committed goldens (conformance/golden/, Go-defined) for the
-// compute (wk_runs run-detection, the Anthropic block filter, prorated cost_between, the pooled
-// Δ-weighting) at displayed precision. We spawn a fake ccusage (CCPOOL_CCUSAGE_CMD -> fake-ccusage.sh,
-// CCUSAGE_FIXTURE -> blocks JSON) so the compute is deterministic, force a recompute, and diff the
-// resulting dpp to 4 decimals.
-
 type computeFixture struct {
 	Name   string      `json:"name"`
 	Now    json.Number `json:"now"`
@@ -47,8 +41,6 @@ func TestComputeConformance(t *testing.T) {
 				t.Fatalf("bad now: %v", err)
 			}
 
-			// The calibration + blocks caches live in the store now (kv), so the isolated CCPOOL_DB is
-			// the only cache staging needed -- the forced recompute writes both kv rows into it.
 			t.Setenv("CCPOOL_DB", dbPath)
 			t.Setenv("CCPOOL_HOME", dir)
 			t.Setenv("CCPOOL_CCUSAGE_CMD", fakeCmd)

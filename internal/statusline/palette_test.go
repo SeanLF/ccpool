@@ -5,12 +5,9 @@ import (
 	"testing"
 )
 
-// The colour engine forces TrueColor on Claude Code's non-tty pipe, degrades on CCPOOL_COLOR, and
-// still yields to NO_COLOR / TERM=dumb. Only the truecolor default is pinned by the golden
-// conformance suite; this pins the degraded tiers and the gates the goldens don't exercise.
 func TestPaletteColorMatrix(t *testing.T) {
 	const (
-		yellow = "\x1b[93m" // already 16-colour -> unchanged across tiers
+		yellow = "\x1b[93m"
 		red    = "\x1b[91m"
 		dim    = "\x1b[2m"
 	)
@@ -33,8 +30,6 @@ func TestPaletteColorMatrix(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			// Reset ambient colour env so a case's absent keys can't leak in (t.Setenv only restores
-			// keys it sets), then apply this case.
 			for _, k := range []string{"CCPOOL_COLOR", "NO_COLOR", "TERM", "CCPOOL_BAR_COLOR"} {
 				os.Unsetenv(k)
 			}

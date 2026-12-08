@@ -2,14 +2,12 @@ package statusline
 
 import "testing"
 
-// Plain palette (colour off) so the glyphs are the whole assertion; expected strings are the
-// reference prototype's output.
 func TestTickBar(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	pal := loadPalette()
 	cases := []struct {
 		name       string
-		used, pace float64 // percent
+		used, pace float64
 		want       string
 	}{
 		{"under", 72, 82.7, "▄▄▄▄▄▄│▁"},
@@ -50,7 +48,7 @@ func TestVerdict(t *testing.T) {
 	cases := []struct {
 		name string
 		used float64
-		left int64 // seconds to reset
+		left int64
 		want string
 	}{
 		{"under", 39, 7 * 86400 / 2, "11%↓"},
@@ -61,7 +59,7 @@ func TestVerdict(t *testing.T) {
 	}
 	for _, c := range cases {
 		now := reset - c.left
-		pace := float64(week-c.left) / week // linear: the default pace profile
+		pace := float64(week-c.left) / week
 		d := paceDelta(c.used, pace)
 		if got := verdict(c.used, d, reset, now, pal); got != c.want {
 			t.Errorf("%s: verdict = %q, want %q (d=%d)", c.name, got, c.want, d)

@@ -25,8 +25,6 @@ func histCount(t *testing.T, dbPath string) int {
 	return n
 }
 
-// PruneCaches deletes snapshot rows older than CCPOOL_CACHE_KEEP_SECS via the threaded store (no file
-// sweep). A row past the keep window goes; a fresh one stays; the deleted count is returned.
 func TestPruneCachesDeletesStaleRows(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("CCPOOL_HOME", dir)
@@ -39,7 +37,7 @@ func TestPruneCachesDeletesStaleRows(t *testing.T) {
 		t.Fatalf("open = %v", st)
 	}
 	defer s.Close()
-	// old (2h ago, past the 1h keep) and fresh (1m ago) snapshots, distinct sessions.
+
 	if err := s.PutSnapshot("old", now-7200, []byte(`{"session_id":"old"}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -53,17 +51,15 @@ func TestPruneCachesDeletesStaleRows(t *testing.T) {
 	if snaps, _ := s.Snapshots(); len(snaps) != 1 {
 		t.Fatalf("remaining snapshots = %d, want 1 (the fresh row)", len(snaps))
 	}
-	// nil store fails open to 0.
+
 	if n := PruneCaches(nil, now); n != 0 {
 		t.Fatalf("PruneCaches(nil) = %d, want 0", n)
 	}
 }
 
-// capture writes the snapshot and (when not deduped) the paired history row in one store txn; a
-// repeat identical render dedups the history but still upserts the snapshot.
 func TestCaptureWritesSnapshotAndHistory(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("CCPOOL_HOME", dir) // isolate: never touch the dev's real ~/.ccpool
+	t.Setenv("CCPOOL_HOME", dir)
 	dbPath := filepath.Join(dir, "ccpool.db")
 	t.Setenv("CCPOOL_DB", dbPath)
 
@@ -72,7 +68,6 @@ func TestCaptureWritesSnapshotAndHistory(t *testing.T) {
 	raw := []byte(fmt.Sprintf(`{"session_id":"s1","rate_limits":{"seven_day":{"used_percentage":45,"resets_at":%d}}}`, reset))
 	data := rb.ParseObject(raw)
 
-	// capture takes the invocation's open store now (Command opens it once and threads it in).
 	s, st := store.Open()
 	if st != store.StateOK || s == nil {
 		t.Fatalf("open = %v", st)
@@ -99,7 +94,6 @@ func TestCaptureWritesSnapshotAndHistory(t *testing.T) {
 		t.Fatalf("history rows = %d, want 1", n)
 	}
 
-	// Identical second render: history deduped (still 1), snapshot upserted (still 1 session).
 	capture(s, raw, data, now+1)
 	if n := histCount(t, dbPath); n != 1 {
 		t.Fatalf("after duplicate capture history = %d, want 1 (deduped)", n)

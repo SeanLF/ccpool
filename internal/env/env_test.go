@@ -29,7 +29,6 @@ func TestInt(t *testing.T) {
 			if c.set {
 				t.Setenv(key, c.val)
 			} else {
-				// t.Setenv has no "unset"; clear it directly (dedicated test-only key, no restore needed).
 				os.Unsetenv(key)
 			}
 			if got := Int(key, 42); got != c.want {
@@ -66,10 +65,9 @@ func TestFloat(t *testing.T) {
 	}
 }
 
-// Float and Int64 share parseInt with Int, so a single Int64 range case suffices.
 func TestInt64(t *testing.T) {
 	const key = "CCPOOL_TEST_INT64"
-	t.Setenv(key, "9000000000") // > math.MaxInt32, must survive as int64
+	t.Setenv(key, "9000000000")
 	if got := Int64(key, 0); got != 9_000_000_000 {
 		t.Errorf("Int64=%d, want 9000000000", got)
 	}
@@ -87,21 +85,20 @@ func TestStringAndFileLayer(t *testing.T) {
 	}
 	t.Setenv("CCPOOL_CONFIG", p)
 
-	// file supplies the value when env is unset
 	os.Unsetenv("CCPOOL_PACE_PROFILE")
 	if got := String("CCPOOL_PACE_PROFILE", "even"); got != "weekdays" {
 		t.Errorf("String from file = %q, want weekdays", got)
 	}
-	// numeric knobs get the file layer for free
+
 	if got := Float("CCPOOL_HISTORY_KEEP_DAYS", 30); got != 7 {
 		t.Errorf("Float from file = %v, want 7", got)
 	}
-	// env still WINS over the file
+
 	t.Setenv("CCPOOL_PACE_PROFILE", "workhours")
 	if got := String("CCPOOL_PACE_PROFILE", "even"); got != "workhours" {
 		t.Errorf("env must win over file, got %q", got)
 	}
-	// default when neither set
+
 	if got := String("CCPOOL_NOPE", "d"); got != "d" {
 		t.Errorf("default = %q, want d", got)
 	}

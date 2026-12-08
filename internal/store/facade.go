@@ -14,42 +14,32 @@ import (
 	"github.com/SeanLF/ccpool/internal/store/db"
 )
 
-// HistoryRow is the caller-facing shape of one rate-limit history record. Optional columns are
-// pointers (nil = SQL NULL), matching how the payload's nullable fields arrive.
 type HistoryRow struct {
 	T        int64
 	Wk       float64
 	WkReset  *int64
 	Ses      *float64
 	SesReset *int64
-	Cost     *float64 // CC payload cost.total_cost_usd; stored (a CC input) though not read yet
+	Cost     *float64
 	Session  *string
-	// CcusageCost is the cumulative Anthropic $ (from the cached ccusage blocks) at write time -- the
-	// aligned-delta calibration input. Captured now, read by nothing yet (like Cost).
+
 	CcusageCost *float64
 }
 
-// EnvRow is one point of the running-max envelope: the write time, the running-max used%, and the
-// window's reset (NULL when there is no latest reset, i.e. the warm-up / !hasLatest path).
 type EnvRow struct {
 	T     int64
 	Value float64
 	Reset sql.NullInt64
 }
 
-// weeklyCutoffDays / envCutoff mirror burn.Read's 14-day trim: the envelope only considers rows
-// written within the last 14 days.
 const weeklyCutoffDays = 14
 
 func envCutoff(now int64) int64 { return now - weeklyCutoffDays*86400 }
 
-// AppendHistory writes one history row.
 func (s *Store) AppendHistory(r HistoryRow) error {
 	return s.q.AppendHistory(context.Background(), appendParams(r))
 }
 
-// CaptureAndAppend writes a snapshot UPSERT and a history INSERT in ONE transaction, so a reader
-// never sees a snapshot without its paired history row. Fail-open callers treat any error as "skip".
 func (s *Store) CaptureAndAppend(session string, capturedAt int64, payload []byte, r HistoryRow) error {
 	ctx := context.Background()
 	tx, err := s.sqlDB.BeginTx(ctx, nil)
@@ -68,13 +58,8 @@ func (s *Store) CaptureAndAppend(session string, capturedAt int64, payload []byt
 	return tx.Commit()
 }
 
-// LastSessionRow returns the most recent history row (for sid if non-nil, else overall) as a typed
-// *HistoryRow, so history.skip() compares typed float64/*int64 values directly. No rows yet is StateOK
-// with a nil row (a valid empty history, not an error). We deliberately do NOT round-trip the stored
-// columns back through json.Number just to feed the old Ruby-shaped skip(): typed comparison is
-// identical (SQLite REAL round-trips float64 exactly; the old numEqual also compared via Float64).
 func (s *Store) LastSessionRow(sid *string) (*HistoryRow, ReadState) {
-	var arg any // nil -> the query's `?1 IS NULL` matches every session
+	var arg any
 	if sid != nil {
 		arg = *sid
 	}
@@ -88,8 +73,6 @@ func (s *Store) LastSessionRow(sid *string) (*HistoryRow, ReadState) {
 	return historyRowFromDB(row), StateOK
 }
 
-// EnvelopeWeekly / EnvelopeFiveHour run the two-pass running-max window query over the last 14 days
-// and normalize the generated interface{} reset column to sql.NullInt64.
 func (s *Store) EnvelopeWeekly(now int64) ([]EnvRow, ReadState) {
 	rows, err := s.q.EnvelopeWeekly(context.Background(), envCutoff(now))
 	if err != nil {
@@ -114,16 +97,12 @@ func (s *Store) EnvelopeFiveHour(now int64) ([]EnvRow, ReadState) {
 	return out, StateOK
 }
 
-// WkPoint is one (weekly reset boundary, minute) bucket's max wk%, for calibration's run
-// reconstruction. Bnd is the wk_reset epoch; Minute is the floored-to-minute write time.
 type WkPoint struct {
 	Bnd    int64
 	Minute int64
 	Wk     float64
 }
 
-// WkPoints returns the per-boundary-per-minute max wk% over the FULL history, ordered by boundary then
-// minute, for calib.wkRuns. The GROUP BY aggregation runs in SQL; the run-splitting stays in Go.
 func (s *Store) WkPoints() ([]WkPoint, ReadState) {
 	rows, err := s.q.WkPoints(context.Background())
 	if err != nil {
@@ -136,14 +115,10 @@ func (s *Store) WkPoints() ([]WkPoint, ReadState) {
 	return out, StateOK
 }
 
-// PutSnapshot upserts one session's snapshot payload.
 func (s *Store) PutSnapshot(session string, capturedAt int64, payload []byte) error {
 	return s.q.PutSnapshot(context.Background(), db.PutSnapshotParams{Session: session, CapturedAt: capturedAt, Payload: string(payload)})
 }
 
-// Snapshots returns every session's payload parsed via rb.ParseObject (unparseable payloads dropped,
-// exactly as the old file loader did). The payload already carries captured_at (spliced at capture);
-// only if a payload lacks it do we splice the column value, as json.Number so rb.Num reads it.
 func (s *Store) Snapshots() ([]map[string]any, ReadState) {
 	rows, err := s.q.Snapshots(context.Background())
 	if err != nil {
@@ -163,8 +138,6 @@ func (s *Store) Snapshots() ([]map[string]any, ReadState) {
 	return out, StateOK
 }
 
-// DataAge is seconds since the freshest snapshot. ok=false (no data) when the table is empty: the
-// query COALESCEs an empty max to 0, and captured_at is always a real epoch, never 0.
 func (s *Store) DataAge(now int64) (age int64, ok bool, st ReadState) {
 	newest, err := s.q.DataAge(context.Background())
 	if err != nil {
@@ -176,7 +149,6 @@ func (s *Store) DataAge(now int64) (age int64, ok bool, st ReadState) {
 	return now - newest, true, StateOK
 }
 
-// GetKV returns the value for key. Missing key is StateOK with ok=false (a cold cache, not an error).
 func (s *Store) GetKV(key string) ([]byte, bool, ReadState) {
 	v, err := s.q.GetKV(context.Background(), key)
 	if err != nil {
@@ -188,27 +160,18 @@ func (s *Store) GetKV(key string) ([]byte, bool, ReadState) {
 	return []byte(v), true, StateOK
 }
 
-// PutKV upserts a kv value. updated_at is bookkeeping only (the behavioural timestamp lives inside the
-// JSON value blob, e.g. calibration's {dpp,at}), so wall-clock time is fine and non-load-bearing.
 func (s *Store) PutKV(key string, value []byte) error {
 	return s.q.PutKV(context.Background(), db.PutKVParams{Key: key, Value: string(value), UpdatedAt: time.Now().Unix()})
 }
 
-// Backup writes a last-known-good copy of the DB to "<path>.bak" via VACUUM INTO. VACUUM INTO reads
-// every page, so it FAILS on a corrupt source -- a successful run is provably clean, and we only ever
-// replace .bak on success (last-known-good semantics). VACUUM INTO requires a non-existent target, so
-// we write a temp sibling and rename over .bak. NOT for the hot path (full-page read); the caller gates
-// it. modernc's driver has no backup C API, so this pure-SQL path is the pure-Go equivalent.
 func (s *Store) Backup() error {
 	if s == nil || s.path == "" {
 		return errors.New("store: no path for backup")
 	}
-	// Per-PID tmp so two concurrent detached warm processes can't clobber each other's in-flight VACUUM
-	// target (the loser would just error harmlessly, but a distinct name removes the race entirely).
+
 	tmp := s.path + ".bak." + strconv.Itoa(os.Getpid()) + ".tmp"
 	_ = os.Remove(tmp)
-	// The target is an identifier expression; bind it as a parameter (SQLite evaluates it) so a path
-	// with quotes/specials can't break the statement. CCPOOL_DB is user config, but binding is cleaner.
+
 	if _, err := s.sqlDB.Exec("VACUUM INTO ?", tmp); err != nil {
 		_ = os.Remove(tmp)
 		return err
@@ -216,9 +179,6 @@ func (s *Store) Backup() error {
 	return os.Rename(tmp, s.path+".bak")
 }
 
-// BackupIfStale runs Backup only when the last backup is older than minInterval (kv 'last_backup'
-// epoch). Returns whether it ran. Best-effort gate for the detached warm path -- never the render hot
-// path. A failed backup leaves the previous .bak untouched and does not advance the timestamp.
 func (s *Store) BackupIfStale(now, minInterval int64) (bool, error) {
 	if s == nil {
 		return false, nil
@@ -235,12 +195,8 @@ func (s *Store) BackupIfStale(now, minInterval int64) (bool, error) {
 	return true, nil
 }
 
-const backupKey = "last_backup" // kv row: epoch of the last successful rolling backup
+const backupKey = "last_backup"
 
-// restoreHistoryFrom copies the history rows from a backup DB (bak) into this (fresh) store, preserving
-// arrival order via the source id. ATTACH + INSERT..SELECT on one pinned connection (ATTACH is
-// connection-scoped). Best-effort: a corrupt/unreadable backup errors on the SELECT and yields 0 rows
-// restored, never a panic. Returns the number of rows restored.
 func (s *Store) restoreHistoryFrom(bak string) (int, error) {
 	ctx := context.Background()
 	conn, err := s.sqlDB.Conn(ctx)
@@ -262,7 +218,6 @@ func (s *Store) restoreHistoryFrom(bak string) (int, error) {
 	return int(n), nil
 }
 
-// PruneHistory / PruneSnapshots delete rows older than cutoff and report the count removed.
 func (s *Store) PruneHistory(cutoff int64) (int64, error) {
 	return s.q.PruneHistory(context.Background(), cutoff)
 }
@@ -271,10 +226,6 @@ func (s *Store) PruneSnapshots(cutoff int64) (int64, error) {
 	return s.q.PruneSnapshots(context.Background(), cutoff)
 }
 
-// --- conversion helpers ---
-
-// nullInt64FromAny normalizes the envelope reset column (sqlc emits interface{}; the modernc driver
-// scans a nullable INTEGER as int64 or nil) to sql.NullInt64. Comma-ok: anything unexpected -> NULL.
 func nullInt64FromAny(v any) sql.NullInt64 {
 	if i, ok := v.(int64); ok {
 		return sql.NullInt64{Int64: i, Valid: true}
@@ -295,8 +246,6 @@ func appendParams(r HistoryRow) db.AppendHistoryParams {
 	}
 }
 
-// historyRowFromDB converts a generated db row to the typed caller-facing *HistoryRow (NULL columns
-// become nil pointers). skip() then compares these typed values directly, no json round-trip.
 func historyRowFromDB(r db.History) *HistoryRow {
 	return &HistoryRow{
 		T:           r.T,
@@ -310,8 +259,6 @@ func historyRowFromDB(r db.History) *HistoryRow {
 	}
 }
 
-// intNum formats an int64 as a json.Number for the snapshot captured_at splice, so rb.Num (which the
-// snapshot-map readers use on the real payload) reads it just like the payload's own captured_at.
 func intNum(i int64) json.Number { return json.Number(strconv.FormatInt(i, 10)) }
 
 func int64PtrFromNull(n sql.NullInt64) *int64 {

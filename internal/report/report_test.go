@@ -2,8 +2,6 @@ package report
 
 import "testing"
 
-// Values are the authoritative output of Ruby CCPool.usd / CCPool.usdk (verified against ruby 4.0).
-
 func TestUSD(t *testing.T) {
 	cases := map[float64]string{0: "$0", 47: "$47", 1234: "$1,234", 1234567: "$1,234,567", 999: "$999"}
 	for in, want := range cases {

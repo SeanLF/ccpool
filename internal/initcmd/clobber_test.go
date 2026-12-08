@@ -6,10 +6,6 @@ import (
 	"testing"
 )
 
-// These guard the never-clobber invariant for inputs the byte-diff conformance can't cover (Ruby
-// aborts with a crash backtrace, so there's no byte-output to match — the contract is behavioural:
-// abort non-zero, write NOTHING, leave the file exactly as it was).
-
 func TestInitRefusesNonObjectHooks(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
@@ -29,7 +25,7 @@ func TestInitRefusesNonObjectHooks(t *testing.T) {
 	if string(got) != original {
 		t.Errorf("settings.json was modified despite the abort\n got:  %s\n want: %s", got, original)
 	}
-	// No backup should have been taken (we aborted before the write path).
+
 	if entries, _ := filepath.Glob(path + ".bak.*"); len(entries) != 0 {
 		t.Errorf("a backup was written for a refused merge: %v", entries)
 	}
@@ -37,7 +33,7 @@ func TestInitRefusesNonObjectHooks(t *testing.T) {
 
 func TestInitRefusesUnreadableFile(t *testing.T) {
 	dir := t.TempDir()
-	// A directory at the settings path: os.Stat succeeds, os.ReadFile fails -> unreadable, not fresh.
+
 	path := filepath.Join(dir, "settings.json")
 	if err := os.Mkdir(path, 0o755); err != nil {
 		t.Fatal(err)

@@ -16,7 +16,7 @@ func TestParseNameStatus(t *testing.T) {
 	if got := parseNameStatus(""); len(got) != 0 {
 		t.Errorf("empty diff gave %v", got)
 	}
-	// a truncated pair is dropped, not read out of bounds
+
 	if got := parseNameStatus("A\x00"); len(got) != 0 {
 		t.Errorf("dangling status gave %v", got)
 	}
@@ -101,7 +101,7 @@ func TestExitCode(t *testing.T) {
 
 func TestRunSkipsBeforeAnythingElse(t *testing.T) {
 	var out, errb bytes.Buffer
-	// no branch argument and no git repo needed: the skip check comes first
+
 	code := run(nil, func(k string) string {
 		if k == "NO_FAILFIRST" {
 			return "1"

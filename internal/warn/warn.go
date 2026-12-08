@@ -1,13 +1,3 @@
-// Package warn is the situational-awareness hook (`ccpool warn`): it warns the agent mid-turn about
-// things it can't see — weekly pace over the linear window share, a 5h session window nearing full,
-// and the context window nearing auto-compaction. Two hook events:
-//
-//	UserPromptSubmit -> once per turn; emits plain stdout (added to context).
-//	PostToolUse      -> after every tool; emits hookSpecificOutput.additionalContext, THROTTLED
-//	                    per signal so it doesn't warn after every tool.
-//
-// Data source is the per-session snapshots the statusline writes. Fails open and SILENT throughout:
-// missing/stale/garbled data or any error emits nothing, never a false alarm.
 package warn
 
 import (
@@ -21,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	cfgfile "github.com/SeanLF/ccpool/internal/config" // aliased: this file already has a local `config` type
+	cfgfile "github.com/SeanLF/ccpool/internal/config"
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
@@ -30,15 +20,12 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// sig is one applicable warning: its throttle key, min gap between PostToolUse repeats, and text.
 type sig struct {
 	key      string
 	throttle int64
 	text     string
 }
 
-// config resolves the env-driven thresholds fresh (matching the Ruby module constants). Read per
-// call; warn is cheap and this keeps per-fixture test env honoured.
 type config struct {
 	stale, throttle, ctxThrottle, coast int64
 	ctxWarn, ctxWarnLeft, sesWarn       float64
@@ -60,8 +47,6 @@ func load() config {
 	}
 }
 
-// Hook is the `ccpool warn` command: read the hook payload from stdin, run, print the result (with
-// a trailing newline, like Ruby's puts). FAILS OPEN and silent — a hook must NEVER break Claude Code.
 func Hook(now int64) {
 	defer func() { _ = recover() }()
 
@@ -75,19 +60,16 @@ func Hook(now int64) {
 	}
 	payload := rb.ParseObject(raw)
 	if payload == nil {
-		payload = map[string]any{} // Ruby: a non-Hash payload becomes {}
+		payload = map[string]any{}
 	}
 	if out := Run(payload, now); out != "" {
 		fmt.Println(out)
 	}
 }
 
-// Run is the entry point: hook payload (parsed) + now -> the string to print, or "". Never panics.
 func Run(payload map[string]any, now int64) string {
 	defer func() { _ = recover() }()
 
-	// Open the store once for this hook invocation (fail open: a nil/non-OK store -> no snapshots ->
-	// silent no-op, which is exactly warn's contract on missing data).
 	s, _ := store.Open()
 	if s != nil {
 		defer s.Close()
@@ -106,8 +88,6 @@ func Run(payload map[string]any, now int64) string {
 	return emit(cfg, signals(cfg, snaps, sid, now), event, sid, now)
 }
 
-// signals is the pure decision: the warnings that apply right now. Side-effect-free (no markers, no
-// stdin) so it is trivially testable.
 func signals(cfg config, snaps []map[string]any, sessionID string, now int64) []sig {
 	var out []sig
 
@@ -123,7 +103,6 @@ func signals(cfg config, snaps []map[string]any, sessionID string, now int64) []
 		}
 	}
 
-	// CONTEXT is session-local: read THIS session's own snapshot, with its own freshness gate.
 	if own := findSession(snaps, sessionID); own != nil {
 		capturedAt, capOK := rb.Num(own["captured_at"])
 		cw, cwOK := own["context_window"].(map[string]any)
@@ -136,9 +115,6 @@ func signals(cfg config, snaps []map[string]any, sessionID string, now int64) []
 	return out
 }
 
-// findSession returns this session's snapshot (nil if the id is empty or unmatched). Ruby treats an
-// empty-string id as truthy and would search for a snapshot with id ""; we fold that pathological
-// case (Claude Code always sends a UUID) into the absent case — no ctx signal. Fail-open either way.
 func findSession(snaps []map[string]any, sessionID string) map[string]any {
 	if sessionID == "" {
 		return nil
@@ -151,7 +127,6 @@ func findSession(snaps []map[string]any, sessionID string) map[string]any {
 	return nil
 }
 
-// ctxLeft is the tokens of headroom before the window fills, or (0,false) when size is missing.
 func ctxLeft(ctx float64, cw map[string]any) (float64, bool) {
 	size, ok := rb.Num(cw["context_window_size"])
 	if !ok || size <= 0 {
@@ -160,8 +135,6 @@ func ctxLeft(ctx float64, cw map[string]any) (float64, bool) {
 	return size * (100 - ctx) / 100.0, true
 }
 
-// ctxNear reports whether auto-compaction is near: prefer ABSOLUTE headroom (window-size-aware) so
-// a 1M window isn't nagged at 85%; fall back to a flat % when the size field is missing.
 func ctxNear(cfg config, ctx float64, cw map[string]any) bool {
 	if left, ok := ctxLeft(ctx, cw); ok {
 		return left <= cfg.ctxWarnLeft
@@ -210,8 +183,6 @@ func ctxText(ctx float64, cw map[string]any) string {
 	)
 }
 
-// emit applies per-signal throttling (PostToolUse only; UserPromptSubmit always emits) and formats
-// for the firing event. Returns the string to print, or "" when nothing fires.
 func emit(cfg config, sigs []sig, event, sessionID string, now int64) string {
 	if len(sigs) == 0 {
 		return ""
@@ -244,7 +215,6 @@ func emit(cfg config, sigs []sig, event, sessionID string, now int64) string {
 	return hookJSON(text)
 }
 
-// hookJSON is the PostToolUse envelope, matching Ruby's JSON.generate (key order, no HTML escaping).
 func hookJSON(text string) string {
 	type inner struct {
 		HookEventName     string `json:"hookEventName"`
@@ -262,8 +232,6 @@ func hookJSON(text string) string {
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
-
-// --- markers, env, coercion ---
 
 var keyUnsafe = regexp.MustCompile(`[^\w.-]`)
 

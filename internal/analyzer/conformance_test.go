@@ -11,11 +11,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/golden"
 )
 
-// The `ccpool review` readout must stay byte-identical to the committed goldens (conformance/golden/,
-// Go-defined). For each fixture we stage the same transcript files in a Go temp dir, render in Go, and
-// diff against its golden; a diff is a regression until an intentional, reviewed change is refreshed
-// via CCPOOL_UPDATE_GOLDEN=1.
-
 type fileSpec struct {
 	Lines []json.RawMessage `json:"lines"`
 	Mtime *json.Number      `json:"mtime"`
@@ -29,12 +24,9 @@ type reviewFixture struct {
 	Files map[string]fileSpec `json:"files"`
 }
 
-// envKeys are every variable a fixture may set/clear; wiped before each case so cases don't leak env
-// and an absent key is truly absent (Ruby treats "" as present-and-truthy, which would misread).
 var envKeys = []string{"CCPOOL_PROJECTS", "CCPOOL_LOW_OUTPUT"}
 
 func TestReviewConformance(t *testing.T) {
-	// Pin the zone so RFC3339 timestamp -> unix and the window cutoff agree (goldens captured under UTC).
 	time.Local = time.UTC
 	t.Setenv("TZ", "UTC")
 
@@ -55,7 +47,6 @@ func TestReviewConformance(t *testing.T) {
 				t.Fatalf("bad now %q: %v", fx.Now, err)
 			}
 
-			// Go side: stage into its own projects dir.
 			goProjects := t.TempDir()
 			t.Setenv("CCPOOL_PROJECTS", goProjects)
 			stageFiles(t, goProjects, fx, now)
@@ -66,7 +57,6 @@ func TestReviewConformance(t *testing.T) {
 	}
 }
 
-// stageFiles writes each fixture transcript file and stamps its mtime (fixture override or `now`).
 func stageFiles(t *testing.T, base string, fx reviewFixture, now int64) {
 	t.Helper()
 	for rel, spec := range fx.Files {

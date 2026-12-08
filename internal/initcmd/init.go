@@ -1,13 +1,3 @@
-// Package initcmd is the `ccpool init` command: it wires ccpool into Claude Code's settings.json
-// with zero required config. Dry-run by default (prints the plan, writes nothing); --apply merges
-// after a timestamped backup. The merge is idempotent, never-clobber, and symlink-aware: when
-// settings.json is a symlink to a dotfiles source we follow it and rewrite the REAL target, leaving
-// the link intact. A dangling symlink (target missing) ABORTS rather than being renamed over and
-// converted to a regular file. init is on-demand, so it fails LOUD (returns an error / non-zero) —
-// the opposite of the fail-open hot path.
-//
-// The observable behaviour (stdout + the resulting settings.json bytes) is held byte-identical to the
-// committed goldens (conformance/golden/, Go-defined).
 package initcmd
 
 import (
@@ -27,16 +17,10 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// warnEvents are the Claude Code hook events ccpool wires its warn hook into, in the order the
-// plan reports and appends them.
 var warnEvents = []string{"UserPromptSubmit", "PostToolUse"}
 
-// launcherOverride lets the conformance test pin the launcher path to the Ruby reference
-// (<repo>/bin/ccpool) so the wired command strings match byte-for-byte. Empty in production, where
-// launcher() defaults to the running binary — post-migration ccpool IS the launcher.
 var launcherOverride string
 
-// launcher is the ccpool executable wired into settings so hooks resolve regardless of PATH.
 func launcher() string {
 	if launcherOverride != "" {
 		return launcherOverride
@@ -50,18 +34,12 @@ func launcher() string {
 func statuslineCmd() string { return launcher() + " statusline" }
 func warnCmd() string       { return launcher() + " warn" }
 
-// skillName is the bundled skill init installs under the skills dir.
 const skillName = "checking-usage"
 
-// skillContent is the embedded skill body, injected from main's //go:embed (tests pin it directly).
-// Empty means nothing is bundled, so the install is skipped.
 var skillContent []byte
 
-// SetSkill injects the embedded skill content (called once from main before dispatch).
 func SetSkill(content []byte) { skillContent = content }
 
-// skillDir resolves CCPOOL_SKILLS_DIR (a test / escape-hatch override, mirroring CCPOOL_SETTINGS) or
-// the ~/.claude/skills default. skillFile is the concrete SKILL.md path init writes.
 func skillDir() string {
 	if v, ok := os.LookupEnv("CCPOOL_SKILLS_DIR"); ok && v != "" {
 		return expandPath(v)
@@ -71,9 +49,6 @@ func skillDir() string {
 
 func skillFile() string { return filepath.Join(skillDir(), skillName, "SKILL.md") }
 
-// settingsPath resolves CCPOOL_SETTINGS (or the ~/.claude default) the way Ruby File.expand_path
-// does: expand a leading ~, make relative paths absolute, and Clean — but do NOT resolve symlinks
-// (realTarget does that). Resolved locally rather than in internal/paths, which stays untouched.
 func settingsPath() string {
 	v, ok := os.LookupEnv("CCPOOL_SETTINGS")
 	if !ok || v == "" {
@@ -96,15 +71,11 @@ func expandPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// --- detection (idempotency) ---
-
 var (
 	warnBoundary       = regexp.MustCompile(`\bwarn\b`)
 	statuslineBoundary = regexp.MustCompile(`\bstatusline\b`)
 )
 
-// ccpoolCmd reports whether cmd invokes ccpool with verb. Matches both `ruby /x/ccpool.rb warn`
-// and `/x/bin/ccpool warn`, so a hand-wired setup counts as already-done.
 func ccpoolCmd(cmd any, boundary *regexp.Regexp) bool {
 	s, ok := cmd.(string)
 	return ok && strings.Contains(s, "ccpool") && boundary.MatchString(s)
@@ -141,13 +112,12 @@ func warnWired(settings *omap, event string) bool {
 	return false
 }
 
-// slState is the statusLine ownership tier.
 type slState int
 
 const (
-	slAbsent  slState = iota // no statusLine at all
-	slOurs                   // already a ccpool statusline
-	slForeign                // some other command we must not clobber
+	slAbsent slState = iota
+	slOurs
+	slForeign
 )
 
 func statuslineState(settings *omap) slState {
@@ -172,24 +142,20 @@ func statuslineState(settings *omap) slState {
 	return slForeign
 }
 
-// ccstatuslineHost reports whether the statusLine is a ccstatusline host ccpool can compose into
-// (a custom-command widget) rather than replace.
 func ccstatuslineHost(settings *omap) bool {
 	cmd, _ := dig(settings, "statusLine", "command").(string)
 	return strings.Contains(cmd, "ccstatusline")
 }
 
-// --- plan (pure: settings -> what would change) ---
-
 type plan struct {
 	statusline         slState
-	statuslineExisting string // the foreign command, when statusline == slForeign
+	statuslineExisting string
 	composeHost        bool
 	addStatusline      bool
 	conflict           bool
-	hooksPresent       map[string]bool // event -> already wired
-	addHooks           []string        // missing events, in warnEvents order
-	skillAbsent        bool            // a bundled skill isn't installed yet (so init will install it)
+	hooksPresent       map[string]bool
+	addHooks           []string
+	skillAbsent        bool
 }
 
 func makePlan(settings *omap, replaceStatusline bool, skillAbsent bool) plan {
@@ -219,13 +185,10 @@ func makePlan(settings *omap, replaceStatusline bool, skillAbsent bool) plan {
 	return pl
 }
 
-// settingsChanges reports whether the plan mutates settings.json (vs only installing the skill).
 func (pl plan) settingsChanges() bool { return pl.addStatusline || len(pl.addHooks) > 0 }
 
 func (pl plan) changes() bool { return pl.settingsChanges() || pl.skillAbsent }
 
-// applyPlan mutates settings per the plan: adds ccpool's statusLine and/or appends the warn hook to
-// each missing event, preserving every other key and pre-existing hook (never-clobber).
 func applyPlan(settings *omap, pl plan) {
 	if pl.addStatusline {
 		sl := &omap{}
@@ -251,10 +214,6 @@ func applyPlan(settings *omap, pl plan) {
 	}
 }
 
-// --- IO ---
-
-// realTarget follows the symlink so we edit the real dotfiles target, not replace the link. A
-// missing file is a fresh install (the literal path, created on write). Mirrors Ruby File.realpath.
 func realTarget(settings string) string {
 	if _, err := os.Stat(settings); err != nil {
 		return settings
@@ -265,9 +224,6 @@ func realTarget(settings string) string {
 	return settings
 }
 
-// danglingSymlink is a symlink whose target doesn't currently exist. os.Stat follows the link and
-// errors here, so without this check init would mistake it for a fresh install and rename over the
-// link, destroying it (the clobber this command promises to avoid). os.Lstat sees the link itself.
 func danglingSymlink(path string) bool {
 	fi, err := os.Lstat(path)
 	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
@@ -277,16 +233,13 @@ func danglingSymlink(path string) bool {
 	return err != nil
 }
 
-// loadSettings returns (nil, false) for no file (fresh) and (nil, true) for a present-but-unreadable
-// file (not a JSON object): refuse to touch it.
 func loadSettings(path string) (settings *omap, unreadable bool) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, false
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, true // present but unreadable (EACCES / a directory) -> refuse to touch, don't
-		// mistake it for a fresh install (Ruby fails loud here; only a JSON parse error is rescued).
+		return nil, true
 	}
 	v, err := decodeOrdered(b)
 	if err != nil {
@@ -299,8 +252,6 @@ func loadSettings(path string) (settings *omap, unreadable bool) {
 	return o, false
 }
 
-// backupSettings copies the file aside before a write, never overwriting an existing backup.
-// Returns the backup path, or "" when there was no prior file.
 func backupSettings(path string, now int64) (string, error) {
 	if _, err := os.Stat(path); err != nil {
 		return "", nil
@@ -319,8 +270,6 @@ func backupSettings(path string, now int64) (string, error) {
 	return bak, nil
 }
 
-// atomicWrite writes data via a same-dir tmp file + rename so a crash can't leave a half file. The
-// parent dir is created if missing; a symlink pointing at path survives (we write the resolved target).
 func atomicWrite(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -332,22 +281,17 @@ func atomicWrite(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
-// writeSettings atomically writes the settings.json. path is the resolved real target, so a symlink
-// pointing at it is preserved.
 func writeSettings(path string, settings *omap) error {
 	return atomicWrite(path, []byte(prettyGenerate(settings)+"\n"))
 }
 
-// installSkill writes the bundled skill into the skills dir, never clobbering a copy that's already
-// there (its wording is the user's to edit) and skipping when nothing is embedded. Best-effort: the
-// caller warns on error rather than failing the core wiring.
 func installSkill() error {
 	if len(skillContent) == 0 {
 		return nil
 	}
 	path := skillFile()
 	if _, err := os.Stat(path); err == nil {
-		return nil // already installed -> never clobber
+		return nil
 	}
 	return atomicWrite(path, skillContent)
 }
@@ -362,8 +306,6 @@ func which(cmd string) bool {
 	return false
 }
 
-// ccusageLine reports (never blocks) whether the ccusage launcher is on PATH — ccpool works without
-// it, just with a blank $ readout.
 func ccusageLine() string {
 	spec, ok := os.LookupEnv("CCPOOL_CCUSAGE_CMD")
 	if !ok {
@@ -378,8 +320,6 @@ func ccusageLine() string {
 	}
 	return "ccusage: `" + first + "` NOT found -> ccpool still works, but the $ readout stays blank until it's installed."
 }
-
-// --- rendering ---
 
 func mark(sym, label, val string, note string) string {
 	s := "  " + sym + " " + ljust(label, 22) + " " + val
@@ -439,7 +379,6 @@ func renderPlan(pl plan) string {
 	return strings.Join(lines, "\n")
 }
 
-// composeRecipe prints the one manual step for a ccstatusline host: add ccpool as a widget.
 func composeRecipe() {
 	fmt.Println()
 	fmt.Println("ccstatusline detected -- COMPOSE, don't replace. To add ccpool's pool gauge to your line:")
@@ -449,15 +388,12 @@ func composeRecipe() {
 	fmt.Println("  ccstatusline forwards Claude's full payload, so ccpool renders its weekly % + pace inside your line.")
 }
 
-// preview shows what the statusline looks like from the freshest snapshot (init's final reassurance).
 func preview(now int64) {
 	fmt.Println()
 	fmt.Println("Statusline preview:")
 	previewStatusline(now)
 }
 
-// previewStatusline renders the freshest per-session snapshot, mirroring CCPool.preview_statusline.
-// Best-effort: on no/unreadable snapshot it notes so on stderr and prints nothing to stdout.
 func previewStatusline(now int64) {
 	s, _ := store.Open()
 	if s != nil {
@@ -476,11 +412,6 @@ func previewStatusline(now int64) {
 	}
 }
 
-// --- orchestration ---
-
-// Run is `ccpool init`. Dry-run diff by default; --apply writes after a backup. It fails LOUD:
-// returns an error (non-zero exit for the caller) on a dangling symlink or an unparseable file,
-// aborting rather than clobbering either.
 func Run(args []string, now int64) error {
 	apply := contains(args, "--apply")
 	replaceSL := contains(args, "--replace-statusline")
@@ -504,18 +435,13 @@ func Run(args []string, now int64) error {
 	if existing == nil {
 		existing = &omap{}
 	}
-	// Refuse a settings file whose `hooks` is shaped so we can't merge without destroying data (a
-	// non-object hooks, or a warn-event value that isn't an array). Ruby crashes on these before any
-	// write; we abort loud the same way rather than let getOrCreateObject/append silently clobber.
+
 	if hooksUnmergeable(existing) {
 		fmt.Fprintf(os.Stderr, "ccpool init: %s has a 'hooks' entry ccpool can't merge into -- refusing to touch it.\n", settings)
 		fmt.Fprintln(os.Stderr, "Fix or move it, then re-run. (ccpool never clobbers hooks it can't understand.)")
 		return fmt.Errorf("ccpool init: unmergeable hooks in %s", settings)
 	}
 
-	// Surface the bundled skill as a pending install only when one is embedded (production always
-	// injects it; empty in a bare test) and it isn't already on disk. Short-circuiting on empty
-	// content also avoids stat-ing the real skills dir in tests that don't pin it.
 	skillAbsent := false
 	if len(skillContent) > 0 {
 		_, err := os.Stat(skillFile())
@@ -554,8 +480,6 @@ func Run(args []string, now int64) error {
 		return nil
 	}
 
-	// Only back up + rewrite settings.json when it actually changes; a run that merely installs the
-	// skill leaves an already-wired settings.json (and its backups) untouched.
 	var backup string
 	if pl.settingsChanges() {
 		var err error
@@ -596,11 +520,6 @@ func contains(args []string, want string) bool {
 	return slices.Contains(args, want)
 }
 
-// --- ordered JSON (preserve key order so the written settings.json stays byte-identical to its golden) ---
-
-// omap is an insertion-ordered JSON object. Go maps don't preserve key order and encoding/json sorts
-// keys, but Ruby JSON.pretty_generate emits hash keys in insertion order; matching it byte-for-byte
-// (existing keys first, ccpool's additions appended) requires carrying the order explicitly.
 type omap struct {
 	keys []string
 	vals []any
@@ -615,8 +534,6 @@ func (o *omap) get(k string) (any, bool) {
 	return nil, false
 }
 
-// set replaces the value at an existing key (keeping its position, as Ruby hash assignment does) or
-// appends a new key.
 func (o *omap) set(k string, v any) {
 	for i, kk := range o.keys {
 		if kk == k {
@@ -628,9 +545,6 @@ func (o *omap) set(k string, v any) {
 	o.vals = append(o.vals, v)
 }
 
-// hooksUnmergeable reports whether settings["hooks"] is present but shaped so ccpool can't merge
-// into it without destroying data: a non-object hooks, or a warn-event whose value isn't an array.
-// (An absent or null hooks is fine — a fresh object is created safely.)
 func hooksUnmergeable(settings *omap) bool {
 	v, ok := settings.get("hooks")
 	if !ok || v == nil {
@@ -638,7 +552,7 @@ func hooksUnmergeable(settings *omap) bool {
 	}
 	hooks, ok := v.(*omap)
 	if !ok {
-		return true // hooks is an array/string/number
+		return true
 	}
 	for _, event := range warnEvents {
 		ev, ok := hooks.get(event)
@@ -646,7 +560,7 @@ func hooksUnmergeable(settings *omap) bool {
 			continue
 		}
 		if _, ok := ev.([]any); !ok {
-			return true // this event's value isn't an array -> can't append
+			return true
 		}
 	}
 	return false
@@ -679,8 +593,6 @@ func dig(o *omap, keys ...string) any {
 	return cur
 }
 
-// decodeOrdered parses JSON into ordered values (*omap for objects, []any for arrays, json.Number
-// for numbers). Rejects trailing content, matching Ruby JSON.parse strictness.
 func decodeOrdered(data []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -709,7 +621,7 @@ func decodeValue(dec *json.Decoder) (any, error) {
 			return nil, fmt.Errorf("unexpected delimiter %q", d)
 		}
 	}
-	return t, nil // json.Number, string, bool, or nil
+	return t, nil
 }
 
 func decodeObject(dec *json.Decoder) (*omap, error) {
@@ -730,7 +642,7 @@ func decodeObject(dec *json.Decoder) (*omap, error) {
 		o.keys = append(o.keys, key)
 		o.vals = append(o.vals, val)
 	}
-	if _, err := dec.Token(); err != nil { // consume '}'
+	if _, err := dec.Token(); err != nil {
 		return nil, err
 	}
 	return o, nil
@@ -745,15 +657,12 @@ func decodeArray(dec *json.Decoder) ([]any, error) {
 		}
 		arr = append(arr, v)
 	}
-	if _, err := dec.Token(); err != nil { // consume ']'
+	if _, err := dec.Token(); err != nil {
 		return nil, err
 	}
 	return arr, nil
 }
 
-// prettyGenerate serializes ordered values exactly like Ruby JSON.pretty_generate: 2-space indent,
-// ": " / ",\n" separators, empty containers inline ({} / []), no trailing newline, no "/" or
-// non-ASCII escaping.
 func prettyGenerate(v any) string {
 	var b strings.Builder
 	writeValue(&b, v, 0)
@@ -823,9 +732,6 @@ func writeArray(b *strings.Builder, arr []any, depth int) {
 	b.WriteByte(']')
 }
 
-// encodeString quotes and escapes a string the way Ruby's JSON generator does: standard escapes,
-// control chars as \uXXXX, but no HTML escaping and no "/" escaping. Go's encoder with HTML escaping
-// off matches this for the ASCII paths settings.json holds.
 func encodeString(s string) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
