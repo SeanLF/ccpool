@@ -8,7 +8,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/store/db"
@@ -160,8 +159,8 @@ func (s *Store) GetKV(key string) ([]byte, bool, ReadState) {
 	return []byte(v), true, StateOK
 }
 
-func (s *Store) PutKV(key string, value []byte) error {
-	return s.q.PutKV(context.Background(), db.PutKVParams{Key: key, Value: string(value), UpdatedAt: time.Now().Unix()})
+func (s *Store) PutKV(key string, value []byte, now int64) error {
+	return s.q.PutKV(context.Background(), db.PutKVParams{Key: key, Value: string(value), UpdatedAt: now})
 }
 
 func (s *Store) Backup() error {
@@ -191,7 +190,7 @@ func (s *Store) BackupIfStale(now, minInterval int64) (bool, error) {
 	if err := s.Backup(); err != nil {
 		return false, err
 	}
-	_ = s.PutKV(backupKey, []byte(strconv.FormatInt(now, 10)))
+	_ = s.PutKV(backupKey, []byte(strconv.FormatInt(now, 10)), now)
 	return true, nil
 }
 

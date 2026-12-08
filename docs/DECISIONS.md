@@ -928,3 +928,18 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   change lives in its commit, and both are append-only, so a reader can tell when each was true.
 - The ~1,800 removed comment lines are in this change's commit; `git show` it, or `git log -S`
   on a line, to recover a rationale. Anything still load-bearing belongs in an entry here.
+
+## Layers hold with no known violations; time comes from main (2026-12-08)
+
+- **Domain packages take values.** pool, profile, runway, history and burn read no env, store or
+  clock. The surface reads them: `settings` turns env into domain values (rules, profile, runway
+  thresholds, history interval), `store.LoadSnapshots` and the status envelopes load data, and the
+  statusline does history's reads in the order history used to. Pure functions over plain values,
+  not interfaces: AGENTS.md's no-DI rule holds.
+- **Three packages were in the wrong layer, not wrong in their code.** analyzer and rhythm walk
+  transcripts and render their own commands, so they are surfaces. calib wraps ccusage and its
+  cache in the store, so it is infra, like store. Each move removed violations without code.
+- **go-arch-lint lists no known violations.** Any new edge against the layering fails the gate.
+- **`time.Now()` only in main.go** (plus the corrupt-database quarantine name in store, a
+  uniqueness token). `make ast` fails elsewhere; tests are exempt. `make comments` is now `make ast`,
+  one ast-grep scan for both rules.

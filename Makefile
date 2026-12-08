@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check vet staticcheck vuln arch comments ledger test build check demo
+.PHONY: fmt fmt-check vet staticcheck vuln arch ast ledger test build check demo
 
 # ccpool is a single static Go binary. Dev tools (gofumpt/staticcheck/govulncheck) are pinned via
 # `tool` directives in go.mod, so `go tool <x>` is reproducible with no global installs.
@@ -32,7 +32,7 @@ vuln: ## govulncheck (dependency CVE scan)
 arch: ## import-layer check
 	go tool go-arch-lint check
 
-comments: ## Go comments only for tools (directives, nolint, generated headers)
+ast: ## ast-grep rules: no prose comments, no clock reads outside main.go
 	uvx --quiet --from ast-grep-cli==0.39.6 ast-grep scan
 
 # Pinned like the Go tools; uvx fetches it once and caches it. The schema rejects placeholder checks.
@@ -45,7 +45,7 @@ test: ## run the test suite (conformance runs against committed goldens; no Ruby
 build: ## build the static binary
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ccpool .
 
-check: fmt-check vet staticcheck vuln arch comments ledger test ## the full pre-commit gate
+check: fmt-check vet staticcheck vuln arch ast ledger test ## the full pre-commit gate
 
 demo: ## regenerate the demo GIFs (needs vhs: `brew install vhs`)
 	vhs demo/overview.tape

@@ -227,7 +227,7 @@ func TestPrepareHistoryCapturesCcusageCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutKV("blocks", blob); err != nil {
+	if err := s.PutKV("blocks", blob, 1700000000); err != nil {
 		t.Fatal(err)
 	}
 	row, ok := prepareHistory(s, payload(t, "45", testReset, "", 0, "s1"), testNow)

@@ -122,14 +122,14 @@ func TestKVRoundTrip(t *testing.T) {
 	if _, ok, st := s.GetKV("calibration"); ok || st != store.StateOK {
 		t.Fatalf("cold cache: ok=%v st=%v, want ok=false StateOK", ok, st)
 	}
-	if err := s.PutKV("calibration", []byte(`{"dpp":24.4,"at":1700}`)); err != nil {
+	if err := s.PutKV("calibration", []byte(`{"dpp":24.4,"at":1700}`), 1700000000); err != nil {
 		t.Fatal(err)
 	}
 	v, ok, st := s.GetKV("calibration")
 	if st != store.StateOK || !ok || string(v) != `{"dpp":24.4,"at":1700}` {
 		t.Fatalf("GetKV = %q ok=%v st=%v", v, ok, st)
 	}
-	if err := s.PutKV("calibration", []byte(`{"dpp":30}`)); err != nil {
+	if err := s.PutKV("calibration", []byte(`{"dpp":30}`), 1700000000); err != nil {
 		t.Fatal(err)
 	}
 	if v, _, _ := s.GetKV("calibration"); string(v) != `{"dpp":30}` {

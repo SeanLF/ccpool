@@ -82,7 +82,7 @@ func SeedKV(dbPath, key string, value []byte) error {
 		return fmt.Errorf("seed: open %s: state %v", dbPath, st)
 	}
 	defer s.Close()
-	return s.PutKV(key, value)
+	return s.PutKV(key, value, 0)
 }
 
 func jsonlIntPtr(v any) *int64 {

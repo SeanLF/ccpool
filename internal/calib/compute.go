@@ -77,7 +77,7 @@ func WriteCache(s *store.Store, dpp float64, at int64) {
 	if err != nil {
 		return
 	}
-	_ = s.PutKV(calibKey, b)
+	_ = s.PutKV(calibKey, b, at)
 }
 
 func compute(s *store.Store, now int64) (float64, bool) {
@@ -121,8 +121,8 @@ func costBetween(blocks []block, t0, t1 int64) float64 {
 	return total
 }
 
-func CostSince(s *store.Store, t0, t1 int64) (float64, bool) {
-	blocks, ok := ccusageBlocks(s, time.Now().Unix())
+func CostSince(s *store.Store, t0, t1, now int64) (float64, bool) {
+	blocks, ok := ccusageBlocks(s, now)
 	if !ok {
 		return 0, false
 	}
@@ -249,7 +249,7 @@ func ccusageRaw(s *store.Store, now int64) string {
 	raw := string(outBytes)
 	if s != nil && strings.TrimSpace(raw) != "" {
 		if b, err := json.Marshal(map[string]any{"raw": raw, "at": now}); err == nil {
-			_ = s.PutKV(blocksKey, b)
+			_ = s.PutKV(blocksKey, b, now)
 		}
 	}
 	return raw
