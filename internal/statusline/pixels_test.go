@@ -328,3 +328,35 @@ func TestProbeDone(t *testing.T) {
 		}
 	}
 }
+
+func TestPixelMarkersArePerTerminal(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "")
+	t.Setenv("CCPOOL_COLOR", "")
+	t.Setenv("CCPOOL_BAR_COLOR", "")
+	t.Setenv("CCPOOL_HOME", t.TempDir())
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "ttys001"), filepath.Join(dir, "ttys002")
+	for _, p := range []string{a, b} {
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pal := loadPalette()
+	prev := ttyLookup
+	t.Cleanup(func() { ttyLookup = prev })
+	render := func(tty string, at int64) bool {
+		ttyLookup = func() string { return tty }
+		_ = os.WriteFile(tty, nil, 0o600)
+		pixelBarAt(at)(0.5, 0.5, 0, pal)
+		raw, _ := os.ReadFile(tty)
+		return len(raw) > 0
+	}
+	const now = int64(1_800_000_000)
+	if !render(a, now) || !render(b, now) {
+		t.Fatal("first render in each pane should upload")
+	}
+	if render(a, now+1) || render(b, now+1) {
+		t.Error("a second pane made the first re-upload an unchanged image")
+	}
+}

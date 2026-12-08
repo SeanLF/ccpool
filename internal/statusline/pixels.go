@@ -53,21 +53,22 @@ func pixelBarAt(now int64) barFunc {
 			return dayBar(usedFrac, paceFrac, d, pal)
 		}
 		sum := sha256.Sum256(img)
-		key := path + " " + hex.EncodeToString(sum[:8])
-		if sentRecently(key, now) {
+		key := hex.EncodeToString(sum[:8])
+		marker := paths.PixelMarker(path)
+		if sentRecently(marker, key, now) {
 			return placeholders()
 		}
 		if upload(path, img) != nil {
-			_ = os.Remove(paths.PixelMarker())
+			_ = os.Remove(marker)
 			return dayBar(usedFrac, paceFrac, d, pal)
 		}
-		_ = os.WriteFile(paths.PixelMarker(), []byte(key+"\n"+strconv.FormatInt(now, 10)), 0o600)
+		_ = os.WriteFile(marker, []byte(key+"\n"+strconv.FormatInt(now, 10)), 0o600)
 		return placeholders()
 	}
 }
 
-func sentRecently(key string, now int64) bool {
-	raw, err := os.ReadFile(paths.PixelMarker())
+func sentRecently(marker, key string, now int64) bool {
+	raw, err := os.ReadFile(marker)
 	if err != nil {
 		return false
 	}

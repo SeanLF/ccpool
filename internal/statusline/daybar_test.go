@@ -106,3 +106,55 @@ func TestVerdict(t *testing.T) {
 		}
 	}
 }
+
+func TestDayBarEdgeCases(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	pal := loadPalette()
+	cases := []struct {
+		name       string
+		used, pace float64
+		want       string
+	}{
+		{"empty week, reset tomorrow: every day spendable", 0, 600.0 / 7, "▁▁▁▁▁▁▁"},
+		{"full week on day 1", 100, 100.0 / 7, "███████"},
+		{"over the cap on day 3", 130, 300.0 / 7, "███████"},
+		{"just reset", 0, 1, "▁······"},
+		{"last hour, nearly spent", 97, 99.5, "██████▆"},
+		{"negative used", -5, 50, "▁▁▁▁···"},
+		{"absurd used", 1e308, 50, "███████"},
+		{"absurd negative used", -1e308, 50, "▁▁▁▁···"},
+	}
+	for _, c := range cases {
+		d := paceDelta(c.used, c.pace/100)
+		if got := dayBar(c.used/100, c.pace/100, d, pal); got != c.want {
+			t.Errorf("%s: dayBar = %q, want %q", c.name, got, c.want)
+		}
+		if _, err := drawBar(c.used/100, c.pace/100, d); err != nil {
+			t.Errorf("%s: drawBar: %v", c.name, err)
+		}
+	}
+}
+
+func TestPaceDeltaClampsAbsurdValues(t *testing.T) {
+	cases := []struct {
+		used, pace float64
+		want       int
+	}{
+		{1e308, 0.5, 1000},
+		{-1e308, 0.5, -1000},
+		{55, 0.5, 5},
+	}
+	for _, c := range cases {
+		if got := paceDelta(c.used, c.pace); got != c.want {
+			t.Errorf("paceDelta(%g, %g) = %d, want %d", c.used, c.pace, got, c.want)
+		}
+	}
+}
+
+func TestVerdictOnAbsurdUsage(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	pal := loadPalette()
+	if got := verdict(-1e308, paceDelta(-1e308, 0.5), 1<<40, 0, pal); got != "1000%↓" {
+		t.Errorf("verdict = %q, want 1000%%↓", got)
+	}
+}

@@ -259,7 +259,7 @@ func fmtSize(v any) string {
 }
 
 func paceDelta(used, paceFrac float64) int {
-	return rb.RoundToInt(used - paceFrac*100)
+	return rb.RoundToInt(min(max(used-paceFrac*100, -1000), 1000))
 }
 
 func verdict(used float64, d int, reset, now int64, pal palette) string {

@@ -32,8 +32,8 @@ func PixelTerminals() string {
 	return filepath.Join(Home(), "pixel-terminals")
 }
 
-func PixelMarker() string {
-	return filepath.Join(Home(), "pixbar.sent")
+func PixelMarker(tty string) string {
+	return filepath.Join(Home(), "pixbar."+filepath.Base(tty)+".sent")
 }
 
 func StatuslineLog() string {
