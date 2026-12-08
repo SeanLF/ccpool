@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["mistake"],
+    "additionalProperties": false,
+    "properties": {
+      "mistake": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "check": {
+        "type": "string",
+        "minLength": 1,
+        "not": {
+          "pattern": "^\\s*([Tt][Oo][Dd][Oo]|[Tt][Bb][Dd]|[Nn][Ee][Ee][Dd][Ss]|[Nn][Oo][Nn][Ee]|-|—)"
+        },
+        "maxLength": 120
+      },
+      "no_matcher": {
+        "type": "string",
+        "minLength": 1,
+        "not": {
+          "pattern": "^\\s*([Tt][Oo][Dd][Oo]|[Tt][Bb][Dd]|[Nn][Ee][Ee][Dd][Ss]|[Nn][Oo][Nn][Ee]|-|—)"
+        },
+        "maxLength": 120
+      }
+    },
+    "not": {
+      "required": ["check", "no_matcher"]
+    }
+  }
+}

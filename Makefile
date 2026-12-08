@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check vet staticcheck vuln test build check demo
+.PHONY: fmt fmt-check vet staticcheck vuln ledger test build check demo
 
 # ccpool is a single static Go binary. Dev tools (gofumpt/staticcheck/govulncheck) are pinned via
 # `tool` directives in go.mod, so `go tool <x>` is reproducible with no global installs.
@@ -27,13 +27,17 @@ staticcheck: ## staticcheck lint
 vuln: ## govulncheck (dependency CVE scan)
 	go tool govulncheck ./...
 
+# Pinned like the Go tools; uvx fetches it once and caches it. The schema rejects placeholder checks.
+ledger: ## validate the mistakes ledger
+	uvx --quiet check-jsonschema@0.40.0 --schemafile docs/mistakes.schema.json docs/mistakes.yml
+
 test: ## run the test suite (conformance runs against committed goldens; no Ruby needed)
 	go test ./...
 
 build: ## build the static binary
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ccpool .
 
-check: fmt-check vet staticcheck vuln test ## the full pre-commit gate
+check: fmt-check vet staticcheck vuln ledger test ## the full pre-commit gate
 
 demo: ## regenerate the demo GIFs (needs vhs: `brew install vhs`)
 	vhs demo/overview.tape

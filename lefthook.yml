@@ -1,0 +1,11 @@
+# The commit hook filters: format and vet only what is staged, and test only the staged packages.
+# Everything else runs once per tree at the merge gate (make check, from user config).
+pre-commit:
+  commands:
+    gofumpt:
+      glob: "*.go"
+      run: go tool gofumpt -w {staged_files}
+      stage_fixed: true
+    vet-test:
+      glob: "*.go"
+      run: pkgs=$(for f in {staged_files}; do echo "./$(dirname "$f")"; done | sort -u); go vet $pkgs && go test $pkgs
