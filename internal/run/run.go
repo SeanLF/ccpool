@@ -45,7 +45,8 @@ func DownshiftEnv(now int64) (map[string]string, string) {
 		return map[string]string{}, "no usable usage data -> no downshift (fail open)"
 	}
 
-	p := pool.GetPace(settings.Profile(), wk.Used, wk.Reset, now)
+	prof := settings.Profile()
+	p := pool.GetPace(prof, wk.Used, wk.Reset, now)
 	snaps := store.LoadSnapshots(s)
 	fh, fhOK := pool.FiveHour(snaps, now)
 	age, ageOK := pool.DataAge(snaps, now)
@@ -76,7 +77,7 @@ func DownshiftEnv(now int64) (map[string]string, string) {
 			rb.RoundToInt(p.Delta), rb.RoundToInt(wk.Used), tag, dm, de)
 	default:
 		return map[string]string{}, fmt.Sprintf("%d%% used%s, %s -> no downshift",
-			rb.RoundToInt(wk.Used), tag, report.PacePhrase(p))
+			rb.RoundToInt(wk.Used), tag, report.PacePhrase(p, prof))
 	}
 }
 

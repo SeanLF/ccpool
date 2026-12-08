@@ -37,6 +37,7 @@ func Status(now int64) []string {
 	}
 
 	used := wk.Used
+	prof := settings.Profile()
 	dpp, dppOK := calib.DollarPerPct(s, now, false)
 	dollars := "  ·  ($ value calibrating -- needs ccusage + a few days of history)"
 	if dppOK {
@@ -46,7 +47,7 @@ func Status(now int64) []string {
 	lines := []string{
 		"Weekly pool  ·  " + strconv.Itoa(rb.RoundToInt(used)) + "% used" + dollars +
 			"  ·  resets " + report.At(wk.Reset) + " (" + fmtx.Dur(wk.Reset-now) + ")" + wk.Stamp(),
-		"Pace         ·  " + report.PacePhrase(pool.GetPace(settings.Profile(), used, wk.Reset, now)),
+		"Pace         ·  " + report.PacePhrase(pool.GetPace(prof, used, wk.Reset, now), prof),
 	}
 
 	var pr burn.Projection
@@ -67,7 +68,7 @@ func Status(now int64) []string {
 		}
 		lines = append(lines, "Burn         ·  ~"+rb.Fmt1(pr.BurnPerH)+"%/h -> hits cap in ~"+rb.Fmt1(dcap)+"d; "+verdict)
 
-		if r, ok := runway.Estimate(settings.Runway(), settings.Profile(), used, wk.Reset, pr, hasPr, now); ok {
+		if r, ok := runway.Estimate(settings.Runway(), prof, used, wk.Reset, pr, hasPr, now); ok {
 			lines = append(lines, "Runway       ·  "+runway.Phrase(r, wk.Reset-now))
 		}
 	}
