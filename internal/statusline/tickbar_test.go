@@ -12,13 +12,15 @@ func TestTickBar(t *testing.T) {
 	}{
 		{"under", 72, 82.7, "▄▄▄▄▄▄│▁"},
 		{"on pace", 50, 50, "▄▄▄▄│▁▁▁"},
-		{"ahead", 55, 50, "▄▄▄▄▖▁▁▁"},
+		{"ahead: tick stays, overage after it", 55, 50, "▄▄▄▄│▖▁▁"},
+		{"ahead: overage spans cells", 63, 45, "▄▄▄│▄▁▁▁"},
+		{"ahead: tick in last cell", 99, 90, "▄▄▄▄▄▄▄│"},
 		{"under: tick outranks a half-cell fill end", 30, 34, "▄▄│▁▁▁▁▁"},
 		{"under: tick outranks a full cell", 21.9, 24.9, "▄│▁▁▁▁▁▁"},
 		{"no reset known: no tick", 45, -100, "▄▄▄▖▁▁▁▁"},
 		{"capped", 100, 97, "▄▄▄▄▄▄▄▄"},
 		{"fresh week", 0, 1, "│▁▁▁▁▁▁▁"},
-		{"first night ahead", 8, 3, "▖▁▁▁▁▁▁▁"},
+		{"first night ahead", 8, 3, "│▖▁▁▁▁▁▁"},
 	}
 	for _, c := range cases {
 		d := paceDelta(c.used, c.pace/100)
@@ -34,8 +36,8 @@ func TestTickBarRedPastTick(t *testing.T) {
 	t.Setenv("CCPOOL_COLOR", "")
 	pal := loadPalette()
 	got := tickBar(0.55, 0.50, true, pal)
-	want := "▄" + pal.reset + "▄" + pal.reset + "▄" + pal.reset + "▄" + pal.reset + pal.red + "▖" + pal.reset +
-		pal.dim + "▁" + pal.reset + pal.dim + "▁" + pal.reset + pal.dim + "▁" + pal.reset
+	want := "▄" + pal.reset + "▄" + pal.reset + "▄" + pal.reset + "▄" + pal.reset + "│" + pal.red + "▖" + pal.reset +
+		pal.dim + "▁" + pal.reset + pal.dim + "▁" + pal.reset
 	if got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}

@@ -252,21 +252,32 @@ func tickBar(usedFrac, paceFrac float64, ahead bool, pal palette) string {
 	const cells = 8
 	var b strings.Builder
 	tick := min(int(paceFrac*cells), cells-1)
+	capped := usedFrac >= 1
 	for k := range cells {
-		switch halves := min(max(rb.RoundToInt((usedFrac*cells-float64(k))*2), 0), 2); {
-		case k == tick && !ahead:
+		halves := min(max(rb.RoundToInt((usedFrac*cells-float64(k))*2), 0), 2)
+		if ahead && k == tick+1 {
+			halves = max(halves, 1)
+		}
+		switch {
+		case capped:
+			col := pal.fill
+			if ahead && k >= tick {
+				col = pal.red
+			}
+			b.WriteString(col + "▄" + pal.reset)
+		case k == tick && ahead && tick == cells-1:
+			b.WriteString(pal.red + "│" + pal.reset)
+		case k == tick:
 			b.WriteString("│")
 		case halves > 0:
 			col, g := pal.fill, "▄"
 			if halves == 1 {
 				g = "▖"
 			}
-			if ahead && k >= tick {
+			if ahead && k > tick {
 				col = pal.red
 			}
 			b.WriteString(col + g + pal.reset)
-		case k == tick:
-			b.WriteString("│")
 		default:
 			b.WriteString(pal.dim + "▁" + pal.reset)
 		}
