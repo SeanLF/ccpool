@@ -14,8 +14,10 @@ behaviour doesn't.
 - The week is 7 day cells again, each filled to one of 8 heights, so you can see how much of today's
   share is left. Empty cells you can still spend today are a dim `▁`; later days are `·`. Over pace,
   only the overage is red, and its shade deepens with how far over you are.
-- In Rex, the week is drawn as a small image: exact heights, with today's column split at the pace
-  line. Other terminals, and Rex inside tmux, Herdr, Zellij or screen, keep the text bar.
+- In Rex, kitty and Ghostty, the week is drawn as a small image: exact heights, with today's column
+  split at the pace line. In any other terminal, run `ccpool init --apply` once: it checks whether
+  the terminal can show the image and turns it on if you confirm you see it. Terminals inside
+  tmux, Herdr, Zellij or screen keep the text bar unless that multiplexer passes the check.
   `CCPOOL_PIXELS=0` turns the image off.
 
 ## [0.4.1] - 2026-10-30

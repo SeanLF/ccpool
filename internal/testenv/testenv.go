@@ -36,6 +36,10 @@ func Setup() string {
 			os.Unsetenv(k)
 		}
 	}
+	for _, k := range []string{"TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"} {
+		os.Unsetenv(k)
+	}
+	os.Setenv("TERM", "xterm-256color")
 	os.Setenv("HOME", home)
 	os.Setenv("CCPOOL_CCUSAGE_CMD", "false")
 	os.Setenv(paths.SandboxEnv, home)

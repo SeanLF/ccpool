@@ -971,3 +971,17 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   terminal, so the upload goes to the terminal device of the nearest ancestor that has one.
   Kitty and Ghostty use the same protocol but are untested through Claude Code; Herdr and tmux
   can't be checked from a statusline, so they get text.
+
+## 2026-12-08: Pixel-bar terminals come from a built-in list plus a one-time check in init
+
+- **Decision:** the statusline draws the image bar on Rex, kitty and Ghostty without asking. On any
+  other terminal, `ccpool init --apply` sends a Kitty graphics query, draws a test bar and asks the
+  user whether they see it; a yes is saved by terminal name in `~/.ccpool/pixel-terminals`. A
+  multiplexer counts only if it is the terminal that passed: Rex inside tmux stays text unless tmux
+  itself was approved.
+- **Why:** the statusline can't query the terminal (the reply would arrive as Claude Code's
+  keystrokes), and the query alone doesn't prove Unicode placeholders render, which the bar needs.
+  `brew upgrade` doesn't run init, so the built-in list carries upgraders on terminals whose own
+  docs confirm placeholders (kitty 0.28+, Ghostty), plus Rex, checked by hand. WezTerm, Warp,
+  Zellij and VS Code had no placeholder support in their trackers in December 2026. Names, not
+  versions, are saved, so a terminal update doesn't silently drop the image.
