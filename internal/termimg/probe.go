@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"syscall"
 )
 
@@ -108,14 +109,13 @@ func Probe(out io.Writer, id, cols int, img []byte) (bool, error) {
 		return false, err
 	}
 	defer ttyClose(fd)
-	ok, err := queryKitty(fd)
-	if err != nil || !ok {
-		return false, err
+	reset := saveMode(fd)
+	var uploaded atomic.Bool
+	forget := func() {
+		if uploaded.Load() {
+			_ = ttyWrite(fd, fmt.Appendf(nil, "\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", id))
+		}
 	}
-	if err := ttyWrite(fd, Upload(id, cols, img)); err != nil {
-		return false, err
-	}
-	forget := func() { _ = ttyWrite(fd, fmt.Appendf(nil, "\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", id)) }
 	defer forget()
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -126,11 +126,20 @@ func Probe(out io.Writer, id, cols int, img []byte) (bool, error) {
 		select {
 		case <-sig:
 			forget()
+			reset()
 			fmt.Fprintln(out)
 			os.Exit(130)
 		case <-done:
 		}
 	}()
+	ok, err := queryKitty(fd)
+	if err != nil || !ok {
+		return false, err
+	}
+	if err := ttyWrite(fd, Upload(id, cols, img)); err != nil {
+		return false, err
+	}
+	uploaded.Store(true)
 	drainLate(fd)
 	fmt.Fprintf(out, "\n    %s\n\n", Placeholders(id, cols))
 	fmt.Fprint(out, "Do you see a small bar chart just above (grey columns, one topped with red)? [y/N] ")
