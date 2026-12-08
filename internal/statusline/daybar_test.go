@@ -158,3 +158,11 @@ func TestVerdictOnAbsurdUsage(t *testing.T) {
 		t.Errorf("verdict = %q, want 1000%%↓", got)
 	}
 }
+
+func TestPctCapsAbsurdValues(t *testing.T) {
+	for n, want := range map[int]string{5: " 5%", 130: "130%", 999: "999%", 1000: ">999%", 1 << 40: ">999%"} {
+		if got := pct(n); got != want {
+			t.Errorf("pct(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

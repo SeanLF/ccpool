@@ -72,7 +72,7 @@ func TestUploadFailsOnMissingTTY(t *testing.T) {
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"TERM_PROGRAM", "TERM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM", "CCPOOL_PIXELS", "CCPOOL_BAR_COLOR"} {
+	for _, k := range []string{"TERM_PROGRAM", "TERM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM", "CCPOOL_PIXELS", "CCPOOL_BAR_COLOR", "VTE_VERSION", "KONSOLE_VERSION"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("CCPOOL_HOME", t.TempDir())
@@ -216,5 +216,36 @@ func TestTermKeyRejectsControlCharacters(t *testing.T) {
 	t.Setenv("TERM_PROGRAM", "foo\ntmux")
 	if got := termKey(); got != "" {
 		t.Errorf("termKey() = %q, want empty", got)
+	}
+}
+
+func TestTermKeyDistrustsInheritedTermProgram(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"alacritty opened from ghostty", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "alacritty"}, ""},
+		{"gnome terminal opened from rex", map[string]string{"TERM_PROGRAM": "rex", "TERM": "xterm-256color", "VTE_VERSION": "7600"}, ""},
+		{"konsole opened from rex", map[string]string{"TERM_PROGRAM": "rex", "KONSOLE_VERSION": "230804"}, ""},
+		{"real ghostty", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty"}, "ghostty"},
+		{"real rex", map[string]string{"TERM_PROGRAM": "rex", "TERM": "xterm-256color"}, "rex"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
+			if got := termKey(); got != c.want {
+				t.Errorf("termKey() = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestPlaceholdersNeverIndexPastTheMarks(t *testing.T) {
+	if got := strings.Count(Placeholders(1, 99), "\U0010EEEE"); got != len(marks) {
+		t.Errorf("placeholders = %d, want %d", got, len(marks))
 	}
 }

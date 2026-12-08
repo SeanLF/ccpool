@@ -34,7 +34,7 @@ var (
 	pixDim     = color.NRGBA{100, 100, 100, 255}
 	pixLight   = color.NRGBA{245, 245, 245, 255}
 	pixDark    = color.NRGBA{30, 30, 30, 255}
-	pixTrack   = color.NRGBA{128, 128, 128, 56}
+	pixTrack   = color.NRGBA{160, 160, 160, 80}
 )
 
 func pixelBarAt(now int64) barFunc {
