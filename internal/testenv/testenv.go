@@ -12,9 +12,12 @@ import (
 var keep = map[string]bool{"CCPOOL_UPDATE_GOLDEN": true}
 
 func Main(m *testing.M) {
+	_, inherited := os.LookupEnv(paths.SandboxEnv)
 	home := Setup()
 	code := m.Run()
-	os.RemoveAll(home)
+	if !inherited {
+		os.RemoveAll(home)
+	}
 	os.Exit(code)
 }
 

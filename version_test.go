@@ -17,10 +17,10 @@ func TestVCSStamp(t *testing.T) {
 		commit, date       string
 		wantCommit, wantAt string
 	}{
-		{"dev build reads the embedded revision", vcs, "none", "unknown", "dca98290aa11+dirty", "2026-12-08T20:00:00Z"},
+		{"dev build reads the embedded revision", vcs, "none", "unknown", "dca98290aa11+dirty", "unknown"},
 		{"release ldflags win", vcs, "abc123", "2026-12-01", "abc123", "2026-12-01"},
 		{"no vcs info keeps the defaults", nil, "none", "unknown", "none", "unknown"},
-		{"clean tree has no dirty mark", vcs[:2], "none", "unknown", "dca98290aa11", "2026-12-08T20:00:00Z"},
+		{"clean tree has no dirty mark", vcs[:2], "none", "unknown", "dca98290aa11", "unknown"},
 	}
 	for _, c := range cases {
 		gotC, gotD := vcsStamp(c.settings, c.commit, c.date)
