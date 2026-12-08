@@ -194,3 +194,27 @@ func TestProbeDone(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanAnswerDropsLateReplies(t *testing.T) {
+	cases := map[string]string{
+		"y":                                "y",
+		" Yes ":                            "yes",
+		"\x1b_Gi=31;OK\x1b\\y":             "y",
+		"\x1b[?62;22cy":                    "y",
+		"\x1b_Gi=31;OK\x1b\\\x1b[?62;22cy": "y",
+		"n":                                "n",
+	}
+	for in, want := range cases {
+		if got := cleanAnswer(in); got != want {
+			t.Errorf("cleanAnswer(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTermKeyRejectsControlCharacters(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("TERM_PROGRAM", "foo\ntmux")
+	if got := termKey(); got != "" {
+		t.Errorf("termKey() = %q, want empty", got)
+	}
+}

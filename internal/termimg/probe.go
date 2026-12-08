@@ -13,7 +13,10 @@ const (
 	lateTicks  = 5
 )
 
-var da1Reply = regexp.MustCompile(`\x1b\[\?[0-9;]*c`)
+var (
+	da1Reply  = regexp.MustCompile(`\x1b\[\?[0-9;]*c`)
+	escapeSeq = regexp.MustCompile(`\x1b(_[^\x1b]*\x1b\\|\[[0-9;?]*[ -/]*[@-~]|.)`)
+)
 
 func kittyReplyOK(reply []byte) bool { return bytes.Contains(reply, []byte("\x1b_Gi=31;OK\x1b\\")) }
 
@@ -59,14 +62,20 @@ func queryKitty(fd int) (bool, error) {
 func readAnswer(fd int) string {
 	var line []byte
 	b := make([]byte, 1)
-	for len(line) < 64 {
+	for {
 		n, err := ttyRead(fd, b)
 		if err != nil || n == 0 || b[0] == '\n' {
 			break
 		}
-		line = append(line, b[0])
+		if len(line) < 256 {
+			line = append(line, b[0])
+		}
 	}
-	return strings.ToLower(strings.TrimSpace(string(line)))
+	return cleanAnswer(string(line))
+}
+
+func cleanAnswer(line string) string {
+	return strings.ToLower(strings.TrimSpace(escapeSeq.ReplaceAllString(line, "")))
 }
 
 func Probe(out io.Writer, id, cols int, img []byte) (bool, error) {
@@ -85,5 +94,6 @@ func Probe(out io.Writer, id, cols int, img []byte) (bool, error) {
 	fmt.Fprintf(out, "\n    %s\n\n", Placeholders(id, cols))
 	fmt.Fprint(out, "Do you see a small bar chart just above (grey columns, one topped with red)? [y/N] ")
 	ans := readAnswer(fd)
+	_ = ttyWrite(fd, fmt.Appendf(nil, "\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", id))
 	return ans == "y" || ans == "yes", nil
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/SeanLF/ccpool/internal/paths"
 )
@@ -28,6 +29,9 @@ var (
 
 func termKey() string {
 	prog := strings.ToLower(strings.TrimSpace(os.Getenv("TERM_PROGRAM")))
+	if strings.ContainsFunc(prog, unicode.IsControl) {
+		prog = ""
+	}
 	if slices.Contains(muxNames, prog) {
 		return prog
 	}
@@ -89,7 +93,7 @@ func Approve(key string) error {
 	if err := os.MkdirAll(paths.Home(), 0o755); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(paths.PixelTerminals(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(paths.PixelTerminals(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
