@@ -151,11 +151,12 @@ data     fresh (5s ago)
 
 SESSION  12% used  ·  resets in 1h 38m  (5h window)
 WEEKLY   45% used  ·  resets in 2d 3h  (7d window)
-         51% of week elapsed -> 6pts UNDER even-burn pace -- expected unless you run 24/7
-         burn: ~0.9%/h -> even non-stop, resets before you'd reach the cap, fine
-         runway: budget outlasts the week -> reset (2d 3h) comes first with headroom, burn freely
+         51% of week elapsed, 6 points under even-burn pace
+         even spend: ~26%/day to reset
+         burn: ~0.9%/h non-stop stays under the cap
+         runway: lasts past the reset in 2d 3h
 
-VERDICT  KEEP GOING -- 55% weekly headroom, session has room. Spend the budget you were asked to spend.
+VERDICT  KEEP GOING -- 55% weekly left, session has room.
 ```
 
 ![ccpool check verdict](demo/check.png)

@@ -177,7 +177,7 @@ func freshness(age int64, ageOK bool) string {
 	if age <= env.Int64("CCPOOL_CHECK_STALE_SECS", 900) {
 		return fmtx.Dur(age) + " old"
 	}
-	return "STALE -- " + fmtx.Dur(age) + " old; statusline not rendering. The real budget may have moved."
+	return "STALE -- " + fmtx.Dur(age) + " old; the statusline isn't rendering, so the budget may have moved."
 }
 
 func sessionLines(lines *[]string, ses pool.Window, sesOK, sesReported bool, sesHist []burn.Entry, now int64) bool {
@@ -200,10 +200,10 @@ func sessionLines(lines *[]string, ses pool.Window, sesOK, sesReported bool, ses
 		rate = fmt.Sprintf("%.1f%%/min", sp.RatePerH/60.0)
 	}
 	if float64(ses.Reset-now) <= capIn {
-		*lines = append(*lines, fmt.Sprintf("         burn: ~%s -> window resets (in %s) before you'd cap, fine", rate, fmtx.Dur(ses.Reset-now)))
+		*lines = append(*lines, fmt.Sprintf("         burn: ~%s, the window resets first (in %s)", rate, fmtx.Dur(ses.Reset-now)))
 		return false
 	}
-	*lines = append(*lines, fmt.Sprintf("         burn: ~%s -> 5h cap in ~%s at this rate; land work before the pause", rate, fmtx.Dur(int64(capIn))))
+	*lines = append(*lines, fmt.Sprintf("         burn: ~%s hits the 5h cap in ~%s", rate, fmtx.Dur(int64(capIn))))
 	return capIn <= float64(env.Int64("CCPOOL_CHECK_SES_SOON_SECS", 900))
 }
 
@@ -232,41 +232,36 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 	case math.Abs(p.Delta) < 2:
 		note = "on " + word
 	case p.Delta > 0:
-		note = fmt.Sprintf("%dpts AHEAD of %s (burning fast)", rb.RoundToInt(p.Delta), word)
+		note = fmt.Sprintf("%d points ahead of %s", rb.RoundToInt(p.Delta), word)
 	default:
-
-		tail := ""
-		if even {
-			tail = " -- expected unless you run 24/7 (idle/sleep counts as elapsed)"
-		}
-		note = fmt.Sprintf("%dpts UNDER %s%s", rb.RoundToInt(-p.Delta), word, tail)
+		note = fmt.Sprintf("%d points under %s", rb.RoundToInt(-p.Delta), word)
 	}
 	label := "of " + word
 	if even {
 		label = "of week elapsed"
 	}
-	*lines = append(*lines, fmt.Sprintf("         %d%% %s -> %s", rb.RoundToInt(p.ElapsedPct), label, note))
-	*lines = append(*lines, fmt.Sprintf("         pace guide: ~%d%%/day spends the rest evenly to reset (not a hard cap)", rb.RoundToInt(todayCap)))
+	*lines = append(*lines, fmt.Sprintf("         %d%% %s, %s", rb.RoundToInt(p.ElapsedPct), label, note))
+	*lines = append(*lines, fmt.Sprintf("         even spend: ~%d%%/day to reset", rb.RoundToInt(todayCap)))
 
 	proj, hasProj := burn.Project(wkHist)
 	if hasProj {
 		secsToCap := proj.HoursToCap * 3600
 		if secsToCap >= float64(reset-now) {
-			*lines = append(*lines, fmt.Sprintf("         burn: ~%.1f%%/h -> even non-stop, resets before you'd reach the cap, fine", proj.BurnPerH))
+			*lines = append(*lines, fmt.Sprintf("         burn: ~%.1f%%/h non-stop stays under the cap", proj.BurnPerH))
 		} else {
 			idle := float64(reset-now) - secsToCap
-			tail := "just shy of reset -> burn it down freely"
+			tail := "just before reset"
 			if idle > env.Float("CCPOOL_CHECK_IDLE_WARN_H", 24)*3600 {
-				tail = "~" + fmtx.Dur(int64(idle)) + " idle before reset -- ease off IF you'll sustain this unattended"
+				tail = fmtx.Dur(int64(idle)) + " before reset"
 			}
-			*lines = append(*lines, fmt.Sprintf("         burn: ~%.1f%%/h; IF sustained 24/7, cap in ~%s -- %s (idle/sleep stretches this out)", proj.BurnPerH, fmtx.Dur(int64(secsToCap)), tail))
+			*lines = append(*lines, fmt.Sprintf("         burn: ~%.1f%%/h non-stop hits the cap in ~%s, %s", proj.BurnPerH, fmtx.Dur(int64(secsToCap)), tail))
 		}
 	} else {
 		switch histState {
 		case store.StateCorrupt:
-			*lines = append(*lines, "         burn: history unreadable -- projection unavailable (not a clear signal)")
+			*lines = append(*lines, "         burn: history unreadable, no projection")
 		case store.StateTransient:
-			*lines = append(*lines, "         burn: history read failed -- projection unknown, retry (a busy or unreachable database)")
+			*lines = append(*lines, "         burn: history read failed, retry")
 		}
 	}
 	if r, ok := runway.Estimate(settings.Runway(), prof, used, reset, proj, hasProj, now); ok {
@@ -291,49 +286,42 @@ func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool
 		if wkOK {
 			left = strconv.Itoa(wkLeft) + "%"
 		}
-		rst := " (resets in " + fmtx.Dur(ses.Reset-now) + ")"
-		state := "on pace to hit the 5h cap soon at your current burn"
+		state := "5h cap soon"
 		if ses.Used >= sessionFull {
 			state = "5h window almost full"
 		}
-		return "SESSION-LIMITED -- " + state + rst + ". TEMPORARY: land in-flight work, then pause and resume after " +
-			"the session resets. Do NOT call the work done while " + left + " of the weekly pool remains."
+		return "SESSION-LIMITED -- " + state + ", resets in " + fmtx.Dur(ses.Reset-now) + ". Land in-flight work, pause, resume after; " +
+			left + " weekly left, so not done."
 	case wkOK && wk.Used >= weeklyLow && (wk.Reset-now) <= rules.Coast:
-		return "COAST -- weekly is nearly spent (" + strconv.Itoa(wkLeft) + "% left) but it resets in " + fmtx.Dur(wk.Reset-now) + ". " +
-			"Unspent budget is use-it-or-lose-it, so spend the rest freely."
+		return "COAST -- " + strconv.Itoa(wkLeft) + "% weekly left, resets in " + fmtx.Dur(wk.Reset-now) + ". Spend it."
 	case wkOK && wk.Used >= weeklyLow:
-		return "WIND DOWN -- weekly pool is nearly spent (" + strconv.Itoa(wkLeft) + "% left). Land what's in flight, commit, and stop for the " +
-			"week. Write no docs or handover notes."
+		return "WIND DOWN -- " + strconv.Itoa(wkLeft) + "% weekly left, resets in " + fmtx.Dur(wk.Reset-now) + ". Land in-flight work, commit, stop. No handover docs."
 	case wkOK && wk.Used < weeklyLow && rules.BurnDown(wk, now):
 		lost := rb.RoundToInt(pool.Forfeit(wk, now))
-		return "BURN DOWN -- " + strconv.Itoa(wkLeft) + "% unspent, reset in " + fmtx.Dur(wk.Reset-now) + "; at your ~1/7/day pace ~" + strconv.Itoa(lost) + "% " +
-			"would go UNSPENT and reset to zero (you can't bank it). If you have valuable but deferrable work -- deep " +
-			"passes, parallel fan-outs, research, an overnight loop -- spend it now: go bigger/parallel. Not busywork, " +
-			"but don't waste the headroom."
+		return "BURN DOWN -- " + strconv.Itoa(wkLeft) + "% weekly left, resets in " + fmtx.Dur(wk.Reset-now) + "; ~" + strconv.Itoa(lost) +
+			"% goes unspent at this pace. Spend it on deferrable work."
 	case !wkOK && !sesOK:
-		return "UNKNOWN -- no live budget data across snapshots. Don't guess; re-render the statusline."
+		return "UNKNOWN -- no live budget data. Re-render the statusline; don't guess."
 	case paceWarn:
-		head := "weekly headroom"
+		head := "ahead of pace"
 		if wkOK {
-			head = strconv.Itoa(wkLeft) + "% weekly headroom"
+			head = strconv.Itoa(wkLeft) + "% weekly left, ahead of pace"
 		}
-		return "PACE DOWN -- " + head + ", but you're past the linear share of the week. Front-loaded, not doomed -- it " +
-			"self-corrects for interactive work. Before a big new thread, spread the spend; finish or checkpoint " +
-			"what's in flight first."
+		return "PACE DOWN -- " + head + ". Finish what's in flight before a big new thread."
 	default:
 
-		wkp := "weekly unknown (no live window -- re-render)"
+		wkp := "weekly unknown, re-render"
 		if wkOK {
-			wkp = strconv.Itoa(wkLeft) + "% weekly headroom"
+			wkp = strconv.Itoa(wkLeft) + "% weekly left"
 		}
-		sesp := ", session unknown (no live window)"
+		sesp := ", session unknown"
 		switch {
 		case sesOK:
 			sesp = ", session has room"
 		case !sesReported:
 			sesp = ""
 		}
-		return "KEEP GOING -- " + wkp + sesp + ". Spend the budget you were asked to spend."
+		return "KEEP GOING -- " + wkp + sesp + "."
 	}
 }
 

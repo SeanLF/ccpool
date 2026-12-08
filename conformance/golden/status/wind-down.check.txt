@@ -4,7 +4,7 @@ data     fresh (10s ago)
 
 SESSION  30% used  ·  resets in 1h 0m  (5h window)
 WEEKLY   95% used  ·  resets in 1d 0h  (7d window)
-         86% of week elapsed -> 9pts AHEAD of even-burn pace (burning fast)
-         pace guide: ~5%/day spends the rest evenly to reset (not a hard cap)
+         86% of week elapsed, 9 points ahead of even-burn pace
+         even spend: ~5%/day to reset
 
-VERDICT  WIND DOWN -- weekly pool is nearly spent (5% left). Land what's in flight, commit, and stop for the week. Write no docs or handover notes.
+VERDICT  WIND DOWN -- 5% weekly left, resets in 1d 0h. Land in-flight work, commit, stop. No handover docs.

@@ -61,9 +61,9 @@ func Phrase(r Result, toReset int64) string {
 		if lo != hi {
 			span += "-" + strconv.Itoa(hi)
 		}
-		return span + " working-hours of pool left -> at your active-hour burn you'd throttle before reset (" + dur(toReset) + " out)"
+		return span + " working hours left at your active-hour burn, so you'd run out before the reset in " + dur(toReset)
 	}
-	return "budget outlasts the week -> reset (" + dur(toReset) + ") comes first with headroom, burn freely"
+	return "lasts past the reset in " + dur(toReset)
 }
 
 func dur(secs int64) string {
