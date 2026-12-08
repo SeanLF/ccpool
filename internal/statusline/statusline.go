@@ -164,7 +164,7 @@ func Render(data map[string]any, now int64) string {
 				}
 				wkGrp = append(wkGrp, seg)
 			} else {
-				wkGrp = append(wkGrp, pal.quiet("wk")+" "+tickBar(used/100.0, 1.0, false, pal)+" "+pctField)
+				wkGrp = append(wkGrp, pal.quiet("wk")+" "+tickBar(used/100.0, -1, false, pal)+" "+pctField)
 			}
 		}
 	}
@@ -254,8 +254,7 @@ func tickBar(usedFrac, paceFrac float64, ahead bool, pal palette) string {
 	tick := min(int(paceFrac*cells), cells-1)
 	for k := range cells {
 		switch halves := min(max(rb.RoundToInt((usedFrac*cells-float64(k))*2), 0), 2); {
-		case k == tick && !ahead && halves < 2:
-
+		case k == tick && !ahead:
 			b.WriteString("│")
 		case halves > 0:
 			col, g := pal.fill, "▄"
