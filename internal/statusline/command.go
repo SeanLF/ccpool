@@ -62,7 +62,7 @@ func Command(now int64, embed bool) {
 	} else {
 		bar := barFunc(dayBar)
 		if pixelsOK() {
-			bar = pixelBar
+			bar = pixelBarAt(now)
 		}
 		line = render(data, now, bar)
 	}

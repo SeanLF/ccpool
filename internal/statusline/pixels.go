@@ -2,16 +2,20 @@ package statusline
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
+	"strconv"
 	"strings"
 	"syscall"
 
+	"github.com/SeanLF/ccpool/internal/paths"
 	"github.com/SeanLF/ccpool/internal/rb"
 )
 
@@ -20,7 +24,11 @@ const (
 	pixW   = days * 40
 	pixH   = 84
 	pixCol = 40
+
+	pixRefresh = 60
 )
+
+var ttyLookup = ttyPath
 
 var placeholderMarks = [days]string{"̅", "̍", "̎", "̐", "̒", "̽", "̾"}
 
@@ -32,10 +40,10 @@ var (
 )
 
 func pixelsOK() bool {
-	if os.Getenv("CCPOOL_PIXELS") == "0" {
+	if os.Getenv("CCPOOL_PIXELS") == "0" || os.Getenv("CCPOOL_BAR_COLOR") != "" {
 		return false
 	}
-	for _, k := range []string{"TMUX", "STY", "ZELLIJ", "HERDR_SESSION"} {
+	for _, k := range []string{"TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"} {
 		if os.Getenv(k) != "" {
 			return false
 		}
@@ -43,19 +51,44 @@ func pixelsOK() bool {
 	return os.Getenv("TERM_PROGRAM") == "rex"
 }
 
-func pixelBar(usedFrac, paceFrac float64, d int, pal palette) string {
-	if pal.tint(d, false) == "" {
-		return dayBar(usedFrac, paceFrac, d, pal)
+func pixelBarAt(now int64) barFunc {
+	return func(usedFrac, paceFrac float64, d int, pal palette) string {
+		if pal.tint(d, false) == "" {
+			return dayBar(usedFrac, paceFrac, d, pal)
+		}
+		path := ttyLookup()
+		if path == "" {
+			return dayBar(usedFrac, paceFrac, d, pal)
+		}
+		img, err := drawBar(usedFrac, paceFrac, d)
+		if err != nil {
+			return dayBar(usedFrac, paceFrac, d, pal)
+		}
+		sum := sha256.Sum256(img)
+		key := path + " " + hex.EncodeToString(sum[:8])
+		if sentRecently(key, now) {
+			return placeholders()
+		}
+		if upload(path, img) != nil {
+			_ = os.Remove(paths.PixelMarker())
+			return dayBar(usedFrac, paceFrac, d, pal)
+		}
+		_ = os.WriteFile(paths.PixelMarker(), []byte(key+"\n"+strconv.FormatInt(now, 10)), 0o600)
+		return placeholders()
 	}
-	path := ttyPath()
-	if path == "" {
-		return dayBar(usedFrac, paceFrac, d, pal)
+}
+
+func sentRecently(key string, now int64) bool {
+	raw, err := os.ReadFile(paths.PixelMarker())
+	if err != nil {
+		return false
 	}
-	img, err := drawBar(usedFrac, paceFrac, d)
-	if err != nil || upload(path, img) != nil {
-		return dayBar(usedFrac, paceFrac, d, pal)
+	k, at, ok := strings.Cut(string(raw), "\n")
+	if !ok || k != key {
+		return false
 	}
-	return placeholders()
+	t, err := strconv.ParseInt(at, 10, 64)
+	return err == nil && now >= t && now-t < pixRefresh
 }
 
 func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
@@ -125,7 +158,7 @@ func kittyUpload(data []byte) []byte {
 		if end < len(enc) {
 			more = 1
 		}
-		ctl := fmt.Sprintf("m=%d", more)
+		ctl := fmt.Sprintf("q=2,m=%d", more)
 		if i == 0 {
 			ctl = fmt.Sprintf("a=T,U=1,i=%d,f=100,c=%d,r=1,q=2,m=%d", pixID, days, more)
 		}
@@ -148,7 +181,7 @@ func upload(path string, data []byte) error {
 		return nil
 	}
 	if n > 0 {
-		_, _ = syscall.Write(fd, []byte("\x1b\\"))
+		_, _ = syscall.Write(fd, []byte("\x1b\\\x1b_Gq=2,m=0;\x1b\\"))
 	}
 	if err != nil {
 		return err

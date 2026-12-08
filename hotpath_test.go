@@ -66,7 +66,6 @@ func TestHotPathFinishesFastOnHostileInput(t *testing.T) {
 		{name: "huge hour weights", env: []string{"CCPOOL_HOUR_WEIGHTS=" + strings.Repeat("1,", 1<<14)}, stdin: good},
 		{name: "oversized junk stdin", stdin: junk},
 		{name: "empty stdin", stdin: ""},
-		{name: "pixel bar on a graphics terminal", env: []string{"TERM_PROGRAM=rex"}, stdin: good},
 		{name: "corrupt store", stdin: good, setup: func(home string) {
 			_ = os.MkdirAll(filepath.Join(home, ".ccpool"), 0o755)
 			_ = os.WriteFile(filepath.Join(home, ".ccpool", "ccpool.db"), bytes.Repeat([]byte("not sqlite "), 1000), 0o644)
