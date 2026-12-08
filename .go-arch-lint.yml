@@ -2,7 +2,7 @@
 # import edge between internal packages fails `go tool go-arch-lint check`.
 # Dependencies point inward: each layer may import only layers at or below it.
 #
-#   leaf    = rb, paths, fmtx, golden, storedb, testenv
+#   leaf    = rb, paths, fmtx, golden, storedb, testenv, termimg
 #             may import only other leaf packages.
 #   infra   = store, config, env, clock, calib
 #             may import leaf and infra.
@@ -49,6 +49,7 @@ components:
   statusline: { in: statusline }
   store:      { in: store }
   storedb:    { in: store/db }
+  termimg:    { in: termimg }
   testenv:    { in: testenv }
   warn:       { in: warn }
 
@@ -57,6 +58,8 @@ deps:
   fmtx:
     mayDependOn: [rb]
   testenv:
+    mayDependOn: [paths]
+  termimg:
     mayDependOn: [paths]
 
   # infra
@@ -103,7 +106,7 @@ deps:
   status:
     mayDependOn: [burn, calib, clock, env, fmtx, paths, pool, profile, rb, report, runway, settings, store]
   statusline:
-    mayDependOn: [calib, config, env, fmtx, history, paths, pool, profile, rb, settings, store]
+    mayDependOn: [calib, config, env, fmtx, history, paths, pool, profile, rb, settings, store, termimg]
   settings:
     mayDependOn: [env, pool, profile, runway]
   analyzer:
@@ -113,6 +116,6 @@ deps:
   run:
     mayDependOn: [env, fmtx, pool, profile, rb, report, settings, store]
   initcmd:
-    mayDependOn: [fmtx, paths, statusline, store]
+    mayDependOn: [fmtx, paths, statusline, store, termimg]
   configcmd:
     mayDependOn: [clock, config, env, paths, rhythm]

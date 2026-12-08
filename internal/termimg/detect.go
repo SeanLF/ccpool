@@ -1,0 +1,101 @@
+package termimg
+
+import (
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/SeanLF/ccpool/internal/paths"
+)
+
+type State int
+
+const (
+	Off State = iota
+	Blocked
+	Builtin
+	Approved
+	Untested
+)
+
+var (
+	builtin    = []string{"rex", "ghostty"}
+	editorVars = []string{"NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"}
+	muxNames   = []string{"tmux", "herdr", "zellij", "screen"}
+	muxVars    = [][2]string{{"ZELLIJ", "zellij"}, {"STY", "screen"}, {"TMUX", "tmux"}, {"HERDR_SESSION", "herdr"}}
+)
+
+func termKey() string {
+	prog := strings.ToLower(strings.TrimSpace(os.Getenv("TERM_PROGRAM")))
+	if slices.Contains(muxNames, prog) {
+		return prog
+	}
+	for _, mv := range muxVars {
+		if os.Getenv(mv[0]) != "" {
+			return mv[1]
+		}
+	}
+	if os.Getenv("TERM") == "xterm-kitty" {
+		return "kitty"
+	}
+	return prog
+}
+
+func Detect() (string, State) {
+	key := termKey()
+	if os.Getenv("CCPOOL_PIXELS") == "0" || os.Getenv("CCPOOL_BAR_COLOR") != "" {
+		return key, Off
+	}
+	for _, v := range editorVars {
+		if os.Getenv(v) != "" {
+			return key, Blocked
+		}
+	}
+	switch {
+	case key == "":
+		return key, Blocked
+	case slices.Contains(builtin, key):
+		return key, Builtin
+	case slices.Contains(approved(), key):
+		return key, Approved
+	}
+	return key, Untested
+}
+
+func OK() bool {
+	_, st := Detect()
+	return st == Builtin || st == Approved
+}
+
+func approved() []string {
+	raw, err := os.ReadFile(paths.PixelTerminals())
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		if t := strings.TrimSpace(line); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func Approve(key string) error {
+	if key == "" || slices.Contains(approved(), key) {
+		return nil
+	}
+	if err := os.MkdirAll(paths.Home(), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(paths.PixelTerminals(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, werr := fmt.Fprintln(f, key)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	return werr
+}

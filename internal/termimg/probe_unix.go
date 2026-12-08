@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package statusline
+package termimg
 
 import "golang.org/x/sys/unix"
 

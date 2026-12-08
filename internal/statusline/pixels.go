@@ -3,21 +3,20 @@ package statusline
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
-	"errors"
-	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/SeanLF/ccpool/internal/paths"
 	"github.com/SeanLF/ccpool/internal/rb"
+	"github.com/SeanLF/ccpool/internal/termimg"
 )
+
+const Days = days
 
 const (
 	pixID  = 173
@@ -28,9 +27,7 @@ const (
 	pixRefresh = 60
 )
 
-var ttyLookup = ttyPath
-
-var placeholderMarks = [days]string{"̅", "̍", "̎", "̐", "̒", "̽", "̾"}
+var ttyLookup = termimg.TTYPath
 
 var (
 	pixNeutral = color.NRGBA{178, 178, 178, 255}
@@ -56,14 +53,14 @@ func pixelBarAt(now int64) barFunc {
 		key := hex.EncodeToString(sum[:8])
 		marker := paths.PixelMarker(path)
 		if sentRecently(marker, key, now) {
-			return placeholders()
+			return termimg.Placeholders(pixID, days)
 		}
-		if upload(path, img) != nil {
+		if termimg.Send(path, termimg.Upload(pixID, days, img)) != nil {
 			_ = os.Remove(marker)
 			return dayBar(usedFrac, paceFrac, d, pal)
 		}
 		_ = os.WriteFile(marker, []byte(key+"\n"+strconv.FormatInt(now, 10)), 0o600)
-		return placeholders()
+		return termimg.Placeholders(pixID, days)
 	}
 }
 
@@ -138,56 +135,4 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func kittyUpload(data []byte) []byte { return kittyUploadAs(pixID, data) }
-
-func kittyUploadAs(id int, data []byte) []byte {
-	enc := base64.StdEncoding.EncodeToString(data)
-	var b bytes.Buffer
-	for i := 0; i < len(enc); i += 4096 {
-		end := min(i+4096, len(enc))
-		more := 0
-		if end < len(enc) {
-			more = 1
-		}
-		ctl := fmt.Sprintf("q=2,m=%d", more)
-		if i == 0 {
-			ctl = fmt.Sprintf("a=T,U=1,i=%d,f=100,c=%d,r=1,q=2,m=%d", id, days, more)
-		}
-		b.WriteString("\x1b_G" + ctl + ";" + enc[i:end] + "\x1b\\")
-	}
-	return b.Bytes()
-}
-
-var errShortWrite = errors.New("short write to tty")
-
-func upload(path string, data []byte) error {
-	fd, err := syscall.Open(path, syscall.O_WRONLY|syscall.O_NOCTTY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return err
-	}
-	defer syscall.Close(fd)
-	msg := kittyUpload(data)
-	n, err := syscall.Write(fd, msg)
-	if err == nil && n == len(msg) {
-		return nil
-	}
-	if n > 0 {
-		_, _ = syscall.Write(fd, []byte("\x1b\\\x1b_Gq=2,m=0;\x1b\\"))
-	}
-	if err != nil {
-		return err
-	}
-	return errShortWrite
-}
-
-func placeholders() string { return placeholdersFor(pixID) }
-
-func placeholdersFor(id int) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "\x1b[38;5;%dm", id)
-	for c := range days {
-		b.WriteString("\U0010EEEE" + placeholderMarks[0] + placeholderMarks[c])
-	}
-	b.WriteString("\x1b[39m")
-	return b.String()
-}
+func SampleBar() ([]byte, error) { return drawBar(0.64, 0.536, 10) }
