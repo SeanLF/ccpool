@@ -11,7 +11,7 @@ rm -rf "$data"; mkdir -p "$data"
 now=$(date +%s)
 reset=$((now + 4 * 86400)) # ~4 days to the weekly reset
 
-# Isolate ALL ccpool state in a fresh SQLite store under .data, and run a freshly-built binary so the
+# Isolate ALL ccpool state in a fresh SQLite store under /tmp/ccpool-demo (one demo run at a time), and run a freshly-built binary so the
 # demo matches the current code. ccpool-owned state is the DB (history + snapshots + kv caches).
 export CCPOOL_HOME="$data"
 export CCPOOL_DB="$data/ccpool.db"
