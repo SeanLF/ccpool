@@ -12,7 +12,7 @@ scratch/
 demo/.data/
 
 # rapid property-test failure repro seeds (transient)
-testdata/rapid/
+**/testdata/rapid/
 
 # subagent-driven-development scratch
 .superpowers/

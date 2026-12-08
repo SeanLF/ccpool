@@ -5,6 +5,9 @@ import (
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
+
+	"github.com/SeanLF/ccpool/internal/paths"
+	"github.com/SeanLF/ccpool/internal/testenv"
 )
 
 // TestMain registers the ccpool binary as a testscript command so the .txtar scripts under
@@ -12,6 +15,7 @@ import (
 // routing) end to end -- the seam the golden conformance suites skip by calling status.Status /
 // status.Report directly. `ccpool <args>` in a script re-enters dispatch with those args.
 func TestMain(m *testing.M) {
+	testenv.Setup()
 	testscript.Main(m, map[string]func(){
 		"ccpool": func() { os.Exit(dispatch(os.Args[1:])) },
 	})
@@ -24,5 +28,11 @@ func TestMain(m *testing.M) {
 func TestCLIScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{
 		Dir: "testdata/script",
+		// testscript gives each script its own env with HOME=/no-home, so the sandbox marker has to
+		// be passed in again for the re-executed ccpool.
+		Setup: func(env *testscript.Env) error {
+			env.Setenv(paths.SandboxEnv, env.WorkDir)
+			return nil
+		},
 	})
 }
