@@ -9,7 +9,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 )
+
+// SandboxEnv is set by testenv.Main once HOME points at a temp dir. A test binary that resolves ~
+// without it would read or write the real ~/.claude and ~/.ccpool, so UserHome panics there instead.
+const SandboxEnv = "CCPOOL_TEST_SANDBOX"
+
+// UserHome is the only place ccpool resolves ~. testing.Testing() is false in the shipped binary, so
+// the panic can't reach a hook or the statusline; in a test it names the missing TestMain.
+func UserHome() (string, error) {
+	if testing.Testing() && os.Getenv(SandboxEnv) == "" {
+		panic("ccpool: a test resolved ~ outside the sandbox; give its package a TestMain that calls testenv.Main")
+	}
+	return os.UserHomeDir()
+}
 
 // Home is ccpool's own state dir (CCPOOL_HOME || ~/.ccpool). Only ccpool-owned files live here;
 // reads of Claude Code's own data (projects transcripts) stay under ~/.claude.
@@ -59,7 +73,7 @@ func resolve(env, def string) string {
 
 func expand(p string) string {
 	if p == "~" || strings.HasPrefix(p, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
+		if home, err := UserHome(); err == nil {
 			// filepath.Join cleans the leading "/" on the second element, and "~" -> "" -> home.
 			return filepath.Join(home, strings.TrimPrefix(p, "~"))
 		}

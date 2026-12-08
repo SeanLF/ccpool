@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/SeanLF/ccpool/internal/fmtx"
+	"github.com/SeanLF/ccpool/internal/paths"
 	"github.com/SeanLF/ccpool/internal/statusline"
 	"github.com/SeanLF/ccpool/internal/store"
 )
@@ -83,7 +84,7 @@ func settingsPath() string {
 
 func expandPath(p string) string {
 	if p == "~" || strings.HasPrefix(p, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
+		if home, err := paths.UserHome(); err == nil {
 			p = filepath.Join(home, strings.TrimPrefix(p, "~"))
 		}
 	}
