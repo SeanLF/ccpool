@@ -28,6 +28,10 @@ func WarmMarker() string {
 	return filepath.Join(Home(), "calib.warming")
 }
 
+func PixelTerminals() string {
+	return filepath.Join(Home(), "pixel-terminals")
+}
+
 func PixelMarker() string {
 	return filepath.Join(Home(), "pixbar.sent")
 }

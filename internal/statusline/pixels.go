@@ -39,18 +39,6 @@ var (
 	pixDark    = color.NRGBA{30, 30, 30, 255}
 )
 
-func pixelsOK() bool {
-	if os.Getenv("CCPOOL_PIXELS") == "0" || os.Getenv("CCPOOL_BAR_COLOR") != "" {
-		return false
-	}
-	for _, k := range []string{"TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"} {
-		if os.Getenv(k) != "" {
-			return false
-		}
-	}
-	return os.Getenv("TERM_PROGRAM") == "rex"
-}
-
 func pixelBarAt(now int64) barFunc {
 	return func(usedFrac, paceFrac float64, d int, pal palette) string {
 		if pal.tint(d, false) == "" {

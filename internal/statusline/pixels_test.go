@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/SeanLF/ccpool/internal/paths"
 )
 
 func TestPixelsOK(t *testing.T) {
@@ -17,6 +19,8 @@ func TestPixelsOK(t *testing.T) {
 	}{
 		{"rex", map[string]string{"TERM_PROGRAM": "rex"}, true},
 		{"unknown terminal", map[string]string{"TERM_PROGRAM": "iTerm.app"}, false},
+		{"ghostty", map[string]string{"TERM_PROGRAM": "ghostty"}, true},
+		{"wezterm needs a probe", map[string]string{"TERM_PROGRAM": "WezTerm"}, false},
 		{"no terminal named", map[string]string{"TERM_PROGRAM": ""}, false},
 		{"herdr pane", map[string]string{"TERM_PROGRAM": "herdr"}, false},
 		{"rex inside tmux", map[string]string{"TERM_PROGRAM": "rex", "TMUX": "/tmp/tmux-1/default,1,0"}, false},
@@ -184,5 +188,84 @@ func TestPixelBarFallsBackWhenUploadFails(t *testing.T) {
 	pal := loadPalette()
 	if got, want := pixelBarAt(1_800_000_000)(0.5, 0.5, 0, pal), dayBar(0.5, 0.5, 0, pal); got != want {
 		t.Errorf("got %q, want the text bar %q", got, want)
+	}
+}
+
+func clearPixelEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"TERM_PROGRAM", "TERM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM", "CCPOOL_PIXELS", "CCPOOL_BAR_COLOR"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("CCPOOL_HOME", t.TempDir())
+}
+
+func TestPixelsApprovedTerminals(t *testing.T) {
+	clearPixelEnv(t)
+	t.Setenv("TERM_PROGRAM", "herdr")
+	t.Setenv("HERDR_SESSION", "s")
+	if _, st := Pixels(); st != PixelUntested {
+		t.Fatalf("herdr before approval = %v, want untested", st)
+	}
+	if err := ApprovePixelTerminal("herdr"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApprovePixelTerminal("herdr"); err != nil {
+		t.Fatal(err)
+	}
+	if got := approvedTerms(); len(got) != 1 {
+		t.Errorf("approved = %v, want one entry", got)
+	}
+	if _, st := Pixels(); st != PixelApproved {
+		t.Errorf("herdr after approval = %v, want approved", st)
+	}
+	t.Setenv("TERM_PROGRAM", "rex")
+	if _, st := Pixels(); st != PixelBlocked {
+		t.Errorf("rex inside an unapproved herdr = %v, want blocked", st)
+	}
+}
+
+func TestPixelsTmuxIsProbedNotBlocked(t *testing.T) {
+	clearPixelEnv(t)
+	t.Setenv("TERM_PROGRAM", "tmux")
+	t.Setenv("TMUX", "/tmp/tmux-1/default,1,0")
+	if _, st := Pixels(); st != PixelUntested {
+		t.Errorf("tmux = %v, want untested", st)
+	}
+}
+
+func TestPixelsKittyByTerm(t *testing.T) {
+	clearPixelEnv(t)
+	t.Setenv("TERM", "xterm-kitty")
+	if key, _ := Pixels(); key != "kitty" {
+		t.Errorf("key = %q, want kitty", key)
+	}
+}
+
+func TestKittyReplyOK(t *testing.T) {
+	cases := []struct {
+		reply string
+		want  bool
+	}{
+		{"\x1b_Gi=31;OK\x1b\\\x1b[?62;22c", true},
+		{"\x1b[?62;22c", false},
+		{"\x1b_Gi=31;ENOTSUPPORTED:no\x1b\\\x1b[?62c", false},
+	}
+	for _, c := range cases {
+		if got := kittyReplyOK([]byte(c.reply)); got != c.want {
+			t.Errorf("kittyReplyOK(%q) = %v, want %v", c.reply, got, c.want)
+		}
+	}
+}
+
+func TestPixelSetupDryRunNeverProbes(t *testing.T) {
+	clearPixelEnv(t)
+	t.Setenv("TERM_PROGRAM", "wezterm")
+	var b bytes.Buffer
+	PixelSetup(false, &b)
+	if !strings.Contains(b.String(), "untested in wezterm") || strings.Contains(b.String(), "checking") {
+		t.Errorf("dry run output: %q", b.String())
+	}
+	if _, err := os.Stat(paths.PixelTerminals()); err == nil {
+		t.Error("dry run wrote the approvals file")
 	}
 }
