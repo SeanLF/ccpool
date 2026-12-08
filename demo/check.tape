@@ -4,8 +4,8 @@ Output demo/_check.gif
 
 Set Shell "bash"
 Set FontSize 16
-Set Width 1900
-Set Height 460
+Set Width 1500
+Set Height 340
 Set Padding 24
 Set Theme "Catppuccin Mocha"
 Set WaitTimeout 30s
