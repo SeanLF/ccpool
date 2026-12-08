@@ -9,6 +9,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
 
   # Go modules. The shipped binary is ~zero-dep; entries here are the pinned dev tools
   # (gofumpt/staticcheck/govulncheck) tracked via go.mod `tool` directives.
@@ -19,3 +21,5 @@ updates:
     groups:
       gomod:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
