@@ -170,3 +170,28 @@ func TestRunUsage(t *testing.T) {
 		t.Errorf("code %d, stdout %q", code, out.String())
 	}
 }
+
+func TestTargets(t *testing.T) {
+	cases := []struct {
+		name  string
+		paths []string
+		want  []string
+		ok    bool
+	}{
+		{"no tests or fixtures", []string{"internal/pool/pool.go"}, nil, false},
+		{"tests pick their packages", []string{"internal/pool/rules_test.go", "internal/pool/pool.go"}, []string{"./internal/pool"}, true},
+		{"golden only runs everything", []string{"conformance/golden/statusline/x.render.txt"}, []string{"./..."}, true},
+		{"fixture json runs everything", []string{"conformance/check_fixtures.json", "internal/status/check.go"}, []string{"./..."}, true},
+		{"testdata script runs everything", []string{"testdata/script/config.txtar"}, []string{"./..."}, true},
+	}
+	for _, c := range cases {
+		var cs []Change
+		for _, p := range c.paths {
+			cs = append(cs, Change{Path: p})
+		}
+		got, ok := targets(cs)
+		if ok != c.ok || strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("%s: targets = %v, %v; want %v, %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
+}
