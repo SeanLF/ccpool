@@ -22,6 +22,7 @@ const (
 
 type palette struct {
 	reset, dim, yellow, red, bar, fill, bold, sep string
+	tint                                          func(d int, bg bool) string
 }
 
 func loadPalette() palette {
@@ -63,6 +64,15 @@ func loadPalette() palette {
 		bold:   attr("\x1b[1m"),
 	}
 	p.sep = " " + p.dim + "·" + p.reset + " "
+	p.tint = func(d int, bg bool) string {
+		if prof == termenv.Ascii {
+			return ""
+		}
+		if s := prof.Color(hexRGB(tintRGB(d))).Sequence(bg); s != "" {
+			return "\x1b[" + s + "m"
+		}
+		return ""
+	}
 	return p
 }
 
@@ -89,7 +99,11 @@ func noColorEnv() bool {
 	return (ok && v != "") || os.Getenv("TERM") == "dumb"
 }
 
-func Render(data map[string]any, now int64) string {
+type barFunc func(usedFrac, paceFrac float64, d int, pal palette) string
+
+func Render(data map[string]any, now int64) string { return render(data, now, dayBar) }
+
+func render(data map[string]any, now int64, bar barFunc) string {
 	pal := loadPalette()
 	prof := settings.Profile()
 
@@ -157,14 +171,14 @@ func Render(data map[string]any, now int64) string {
 				reset := int64(resetF)
 				pace := prof.ElapsedFraction(reset-week, now, reset)
 				d := paceDelta(used, pace)
-				seg := pal.quiet("wk") + " " + tickBar(used/100.0, pace, d >= 1, pal) + " " + pctField +
+				seg := pal.quiet("wk") + " " + bar(used/100.0, pace, d, pal) + " " + pctField +
 					" " + pal.quiet(resetIn(reset-now))
 				if v := verdict(used, d, reset, now, pal); v != "" {
 					seg += " " + v
 				}
 				wkGrp = append(wkGrp, seg)
 			} else {
-				wkGrp = append(wkGrp, pal.quiet("wk")+" "+tickBar(used/100.0, -1, false, pal)+" "+pctField)
+				wkGrp = append(wkGrp, pal.quiet("wk")+" "+bar(used/100.0, -1, 0, pal)+" "+pctField)
 			}
 		}
 	}
@@ -246,43 +260,6 @@ func fmtSize(v any) string {
 
 func paceDelta(used, paceFrac float64) int {
 	return rb.RoundToInt(used - paceFrac*100)
-}
-
-func tickBar(usedFrac, paceFrac float64, ahead bool, pal palette) string {
-	const cells = 8
-	var b strings.Builder
-	tick := min(int(paceFrac*cells), cells-1)
-	capped := usedFrac >= 1
-	for k := range cells {
-		halves := min(max(rb.RoundToInt((usedFrac*cells-float64(k))*2), 0), 2)
-		if ahead && k == tick+1 {
-			halves = max(halves, 1)
-		}
-		switch {
-		case capped:
-			col := pal.fill
-			if ahead && k >= tick {
-				col = pal.red
-			}
-			b.WriteString(col + "▄" + pal.reset)
-		case k == tick && ahead && tick == cells-1:
-			b.WriteString(pal.red + "│" + pal.reset)
-		case k == tick:
-			b.WriteString("│")
-		case halves > 0:
-			col, g := pal.fill, "▄"
-			if halves == 1 {
-				g = "▖"
-			}
-			if ahead && k > tick {
-				col = pal.red
-			}
-			b.WriteString(col + g + pal.reset)
-		default:
-			b.WriteString(pal.dim + "▁" + pal.reset)
-		}
-	}
-	return b.String()
 }
 
 func verdict(used float64, d int, reset, now int64, pal palette) string {
