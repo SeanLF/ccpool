@@ -2,8 +2,11 @@
 - mistake: CI's inline gofumpt passed a file that failed to parse, testing output and not exit status.
   check: make fmt-check fails on gofumpt's exit status, and CI runs make check.
 - mistake: The statusline's red cells disagreed with status and warn about being ahead of pace.
-  check: TestWeekCellsRedAgreesWithPoolPace sweeps every pace profile.
+  check: TestWeekBarRedAgreesWithPoolPace sweeps every pace profile.
 - mistake: ~/.gitignore_global's ENV/ matched internal/env on a case-insensitive disk and hid it from git add.
 - mistake: Tests resolved ~ and read the developer's real ~/.ccpool config.
   check: paths.UserHome panics in a test binary that skipped testenv.Main.
 - mistake: go mod tidy pulled an import from the gitignored scratch/ into go.mod.
+- mistake: A run card relied on an import edge go-arch-lint forbids; pre-flight never ran the lint.
+- mistake: A gate override (NO_FAILFIRST=1) was used with no reason in the commit.
+- mistake: A lint probe was undone with git checkout, which also reverted uncommitted work in the same file.

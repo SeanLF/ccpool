@@ -34,7 +34,7 @@ func TestRenderShowsLiveWeekly(t *testing.T) {
 	}
 }
 
-func TestWeekCellsRedAgreesWithPoolPace(t *testing.T) {
+func TestWeekBarRedAgreesWithPoolPace(t *testing.T) {
 	t.Setenv("TZ", "UTC")
 	for _, k := range []string{"NO_COLOR", "TERM", "CCPOOL_COLOR", "CCPOOL_BAR_COLOR"} {
 		t.Setenv(k, "")
