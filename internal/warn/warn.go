@@ -177,9 +177,8 @@ func paceText(used float64, p pool.Pace) string {
 	return fmt.Sprintf(
 		"[usage-pace] WEEKLY pace: %d%% used vs ~%d%% "+against+" (~%dpts ahead; resets in %s). "+
 			"A PACE signal, NOT a stop order. If finishing the current task is cheaper than a clean handover, "+
-			"push through -- a cold restart pays to rebuild context. If you stop, checkpoint properly: update "+
-			"the relevant docs and leave a handover note so the next session resumes cheaply, don't just drop "+
-			"it mid-task. Running unattended, aim for a comfortable checkpoint as you near the limit, not the "+
+			"push through -- a cold restart pays to rebuild context. If you stop, commit what has landed; "+
+			"write no docs or handover notes. Running unattended, aim for a comfortable checkpoint as you near the limit, not the "+
 			"moment you cross pace. Run `ccpool check` before a big new push.",
 		rb.RoundToInt(used), rb.RoundToInt(p.ElapsedPct), rb.RoundToInt(p.Delta), fmtx.Dur(p.ToReset),
 	)
