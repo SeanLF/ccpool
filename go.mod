@@ -2,6 +2,8 @@ module github.com/SeanLF/ccpool
 
 go 1.27.0
 
+toolchain go1.27.5
+
 tool (
 	github.com/fe3dback/go-arch-lint
 	golang.org/x/vuln/cmd/govulncheck
