@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package statusline
+package termimg
 
 import "golang.org/x/sys/unix"
 
@@ -14,7 +14,7 @@ func probeMode(fd int) (func(), error) {
 		return nil, err
 	}
 	t := *old
-	t.Lflag &^= unix.ICANON | unix.ECHO
+	t.Lflag &^= unix.ICANON | unix.ECHO | unix.ISIG
 	t.Cc[unix.VMIN] = 0
 	t.Cc[unix.VTIME] = 1
 	if err := unix.IoctlSetTermios(fd, termiosSet, &t); err != nil {

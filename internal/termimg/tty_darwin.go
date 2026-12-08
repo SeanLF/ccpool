@@ -1,4 +1,4 @@
-package statusline
+package termimg
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func ttyPath() string {
+func TTYPath() string {
 	pid := os.Getppid()
 	for range 6 {
 		kp, err := unix.SysctlKinfoProc("kern.proc.pid", pid)

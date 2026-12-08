@@ -453,9 +453,10 @@ func Run(args []string, now int64) error {
 	fmt.Println(renderPlan(pl))
 	fmt.Println()
 	fmt.Println(ccusageLine())
-	statusline.PixelSetup(apply, os.Stdout)
 	if pl.composeHost {
 		composeRecipe()
+	} else {
+		PixelSetup(apply, os.Stdout)
 	}
 
 	if !pl.changes() {

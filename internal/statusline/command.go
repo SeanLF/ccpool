@@ -18,6 +18,7 @@ import (
 	"github.com/SeanLF/ccpool/internal/paths"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/store"
+	"github.com/SeanLF/ccpool/internal/termimg"
 )
 
 func Command(now int64, embed bool) {
@@ -61,7 +62,7 @@ func Command(now int64, embed bool) {
 		line = RenderCompact(data, now)
 	} else {
 		bar := barFunc(dayBar)
-		if pixelsOK() {
+		if termimg.OK() {
 			bar = pixelBarAt(now)
 		}
 		line = render(data, now, bar)
