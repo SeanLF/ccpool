@@ -4,7 +4,7 @@ name: Release
 # Release (binaries + checksums), and publishes the Homebrew casks to SeanLF/homebrew-tap.
 # See .goreleaser.yaml and docs/standards/go.md.
 #
-# Runs on macOS (`macos-latest`): the darwin binaries are signed with Apple's own codesign +
+# Runs on macOS (`macos-15`): the darwin binaries are signed with Apple's own codesign +
 # notarytool via scripts/macos-sign.sh, NOT quill -- quill's signatures AMFI rejects at exec on some
 # macOS builds (v0.1.1 shipped a binary that SIGKILLed before main; see docs/DECISIONS.md). Standard
 # macOS runners are free + unlimited on public repos, so this costs nothing here.
@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
