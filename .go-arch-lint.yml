@@ -1,0 +1,128 @@
+# Freezes today's internal import graph under a target layering, so a NEW
+# import edge between internal packages fails `go tool go-arch-lint check`.
+# Dependencies point inward: each layer may import only layers at or below it.
+#
+#   leaf    = rb, paths, fmtx, golden, storedb, testenv
+#             may import only other leaf packages.
+#   infra   = store, config, env, clock
+#             may import leaf and infra.
+#   domain  = burn, runway, pool, profile, rhythm, calib, history, analyzer
+#             may import leaf and domain only (the domain does no I/O).
+#   surface = report, status, statusline, warn, run, initcmd, configcmd
+#             may import anything in the lower layers and other surface packages.
+#
+# mayDependOn lists exactly today's edges. An edge that breaks the layering
+# above carries a `# known violation` comment. Known violations may only be
+# removed, never added.
+version: 3
+workdir: internal
+
+# Only internal edges are frozen; third-party imports are not policed here.
+allow:
+  depOnAnyVendor: true
+
+excludeFiles:
+  - '_test\.go$'
+
+components:
+  analyzer:   { in: analyzer }
+  burn:       { in: burn }
+  calib:      { in: calib }
+  clock:      { in: clock }
+  config:     { in: config }
+  configcmd:  { in: configcmd }
+  env:        { in: env }
+  fmtx:       { in: fmtx }
+  golden:     { in: golden }
+  history:    { in: history }
+  initcmd:    { in: initcmd }
+  paths:      { in: paths }
+  pool:       { in: pool }
+  profile:    { in: profile }
+  rb:         { in: rb }
+  report:     { in: report }
+  rhythm:     { in: rhythm }
+  run:        { in: run }
+  runway:     { in: runway }
+  status:     { in: status }
+  statusline: { in: statusline }
+  store:      { in: store }
+  storedb:    { in: store/db }
+  testenv:    { in: testenv }
+  warn:       { in: warn }
+
+deps:
+  # leaf (rb, paths, golden, storedb import nothing, so need no entry)
+  fmtx:
+    mayDependOn: [rb]
+  testenv:
+    mayDependOn: [paths]
+
+  # infra
+  store:
+    mayDependOn: [paths, rb, storedb]
+  config:
+    mayDependOn: [paths]
+  env:
+    mayDependOn: [config]
+  clock:
+    mayDependOn: [env]
+
+  # domain
+  analyzer:
+    mayDependOn:
+      - env # known violation
+      - paths
+      - rb
+  burn:
+    mayDependOn:
+      - rb
+      - store # known violation
+  calib:
+    mayDependOn:
+      - env # known violation
+      - rb
+      - store # known violation
+  history:
+    mayDependOn:
+      - calib
+      - env # known violation
+      - rb
+      - store # known violation
+  pool:
+    mayDependOn:
+      - env # known violation
+      - profile
+      - rb
+      - store # known violation
+  profile:
+    mayDependOn:
+      - env # known violation
+  rhythm:
+    mayDependOn:
+      - clock # known violation
+      - env # known violation
+      - paths
+      - rb
+  runway:
+    mayDependOn:
+      - burn
+      - env # known violation
+      - profile
+      - rb
+
+  # surface
+  report:
+    mayDependOn: [calib, clock, env, fmtx, pool, profile, rb, store]
+  status:
+    mayDependOn: [burn, calib, clock, env, fmtx, paths, pool, profile, rb, report, runway, store]
+  statusline:
+    mayDependOn: [calib, config, env, fmtx, history, paths, profile, rb, store]
+  warn:
+    mayDependOn: [config, env, fmtx, pool, profile, rb, store]
+  run:
+    mayDependOn: [env, fmtx, pool, rb, report, store]
+  initcmd:
+    mayDependOn: [fmtx, paths, statusline, store]
+  configcmd:
+    mayDependOn: [clock, config, env, paths, rhythm]
