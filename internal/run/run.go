@@ -11,7 +11,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
-	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/report"
 	"github.com/SeanLF/ccpool/internal/settings"
@@ -46,7 +45,7 @@ func DownshiftEnv(now int64) (map[string]string, string) {
 		return map[string]string{}, "no usable usage data -> no downshift (fail open)"
 	}
 
-	p := pool.GetPace(profile.Load(), wk.Used, wk.Reset, now)
+	p := pool.GetPace(settings.Profile(), wk.Used, wk.Reset, now)
 	snaps := store.LoadSnapshots(s)
 	fh, fhOK := pool.FiveHour(snaps, now)
 	age, ageOK := pool.DataAge(snaps, now)

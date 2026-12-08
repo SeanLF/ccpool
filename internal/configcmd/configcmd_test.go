@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/SeanLF/ccpool/internal/profile"
+	ccsettings "github.com/SeanLF/ccpool/internal/settings"
 )
 
 func TestDetectFromNeverSeedsProfile(t *testing.T) {
@@ -85,12 +85,12 @@ func TestDetectFromScheduleAppliesViaGating(t *testing.T) {
 		t.Setenv("CCPOOL_WAKE_HOURS", *c.Pace.WakeHours)
 	}
 
-	p := profile.Load()
+	p := ccsettings.Profile()
 	if p.DayWeights != nil || p.HourWeights != nil {
-		t.Error("profile.Load took the weight-vector (custom) path; want the Days/H0/H1 gating path")
+		t.Error("settings.Profile took the weight-vector (custom) path; want the Days/H0/H1 gating path")
 	}
 	if !p.Scheduled() {
-		t.Error("profile.Load of the detected config is Uniform (24/7) -- the detected schedule was NOT applied (this is the MEDIUM-1 bug)")
+		t.Error("settings.Profile of the detected config is Uniform (24/7) -- the detected schedule was NOT applied (this is the MEDIUM-1 bug)")
 	}
 	if p.Days[2] {
 		t.Error("Tuesday (wday=2) is marked active, want inactive -- it is not in the detected {1,3,5} set")

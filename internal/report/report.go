@@ -10,7 +10,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/clock"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
-	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/SeanLF/ccpool/internal/store"
@@ -74,7 +73,7 @@ func PacePhrase(p pool.Pace) string {
 		return "reset in " + fmtx.Dur(p.ToReset) + " -- unspent budget is use-it-or-lose-it, burn freely"
 	}
 	frame := "of the week elapsed"
-	if profile.Load().Scheduled() {
+	if settings.Profile().Scheduled() {
 		frame = "of your work-rhythm pace"
 	}
 	el := rb.RoundToInt(p.ElapsedPct)

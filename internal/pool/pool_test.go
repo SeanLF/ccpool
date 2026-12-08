@@ -9,8 +9,8 @@ import (
 
 func TestGetPaceUsesPassedProfile(t *testing.T) {
 	const reset, now = int64(1_720_345_600), int64(1_720_345_600 - Week + 3*86400)
-	uni := profile.Config{Days: map[int]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true}, H0: 0, H1: 24}
-	skew := profile.Config{Days: map[int]bool{1: true, 2: true, 3: true, 4: true, 5: true}, H0: 9, H1: 17}
+	uni := profile.Config{Days: map[int]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true}, H0: 0, H1: 24, Floor: 0.15}
+	skew := profile.Config{Days: map[int]bool{1: true, 2: true, 3: true, 4: true, 5: true}, H0: 9, H1: 17, Floor: 0.15}
 	if a, b := GetPace(uni, 50, reset, now), GetPace(skew, 50, reset, now); a.ElapsedPct == b.ElapsedPct {
 		t.Errorf("uniform and scheduled profiles gave the same ElapsedPct %v", a.ElapsedPct)
 	}

@@ -30,9 +30,10 @@ func drawConfig(t *rapid.T) Config {
 		}
 	}
 	cfg := Config{
-		Days: days,
-		H0:   rapid.IntRange(0, 24).Draw(t, "h0"),
-		H1:   rapid.IntRange(0, 24).Draw(t, "h1"),
+		Days:  days,
+		H0:    rapid.IntRange(0, 24).Draw(t, "h0"),
+		H1:    rapid.IntRange(0, 24).Draw(t, "h1"),
+		Floor: 0.15,
 	}
 	if rapid.Bool().Draw(t, "custom") {
 		cfg.DayWeights = drawWeights(t, 7)

@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/SeanLF/ccpool/internal/pool"
-	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
+	"github.com/SeanLF/ccpool/internal/settings"
 )
 
 func TestRenderSuppressesPastResetWeekly(t *testing.T) {
@@ -52,7 +52,7 @@ func TestWeekBarRedAgreesWithPoolPace(t *testing.T) {
 				out := Render(data, now)
 				cells := out[strings.Index(out, "wk"):strings.LastIndex(out, "%")]
 				gotRed := strings.Contains(cells, red)
-				wantRed := rb.RoundToInt(pool.GetPace(profile.Load(), used, reset, now).Delta) >= 1
+				wantRed := rb.RoundToInt(pool.GetPace(settings.Profile(), used, reset, now).Delta) >= 1
 				if gotRed != wantRed {
 					t.Fatalf("profile=%q used=%.1f now=%d: red cells=%v, pool ahead=%v", prof, used, now, gotRed, wantRed)
 				}

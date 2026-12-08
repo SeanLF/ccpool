@@ -15,7 +15,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
-	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/SeanLF/ccpool/internal/store"
@@ -93,7 +92,7 @@ func signals(cfg config, snaps []map[string]any, sessionID string, now int64) []
 
 	if age, ok := pool.DataAge(snaps, now); ok && age <= cfg.stale {
 		if wk, ok := pool.GetWindow(snaps, "seven_day", now, pool.Week+86400); ok {
-			p := pool.GetPace(profile.Load(), wk.Used, wk.Reset, now)
+			p := pool.GetPace(settings.Profile(), wk.Used, wk.Reset, now)
 			if cfg.rules.PaceWarn(p) {
 				out = append(out, sig{"pace", cfg.throttle, paceText(wk.Used, p)})
 			}
@@ -144,7 +143,7 @@ func ctxNear(cfg config, ctx float64, cw map[string]any) bool {
 
 func paceText(used float64, p pool.Pace) string {
 	against := "of the week elapsed"
-	if profile.Load().Scheduled() {
+	if settings.Profile().Scheduled() {
 		against = "of your work-rhythm pace"
 	}
 	return fmt.Sprintf(

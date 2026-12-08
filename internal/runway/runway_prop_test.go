@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/SeanLF/ccpool/internal/burn"
+	"github.com/SeanLF/ccpool/internal/profile"
 	"pgregory.net/rapid"
 )
 
@@ -21,8 +22,10 @@ func TestRunwayMonotonicInBurn(t *testing.T) {
 		mk := func(d float64) burn.Projection {
 			return burn.Projection{Dpct: d, FirstT: firstT, LastT: lastT}
 		}
-		r1, ok1 := Estimate(used, reset, mk(d1), true, now)
-		r2, ok2 := Estimate(used, reset, mk(d2), true, now)
+		th := Thresholds{Fast: 1.5, Slow: 0.7, MinDensity: 0.5}
+		cfg := profile.Config{Days: map[int]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true}, H0: 0, H1: 24, Floor: 0.15}
+		r1, ok1 := Estimate(th, cfg, used, reset, mk(d1), true, now)
+		r2, ok2 := Estimate(th, cfg, used, reset, mk(d2), true, now)
 		if !ok1 || !ok2 {
 			t.Fatalf("Estimate returned !ok on a well-formed run (d1=%v d2=%v)", d1, d2)
 		}

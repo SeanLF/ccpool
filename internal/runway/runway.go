@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/SeanLF/ccpool/internal/burn"
-	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 )
@@ -22,20 +21,17 @@ type Result struct {
 	Bind                            Bind
 }
 
-func fast() float64       { return env.Float("CCPOOL_RUNWAY_FAST", 1.5) }
-func slow() float64       { return env.Float("CCPOOL_RUNWAY_SLOW", 0.7) }
-func minDensity() float64 { return env.Float("CCPOOL_RUNWAY_MIN_DENSITY", 0.5) }
+type Thresholds struct{ Fast, Slow, MinDensity float64 }
 
-func activeHours(cfg profile.Config, a, b int64) float64 {
-	return math.Max(cfg.Integral(a, b)/3600.0, float64(b-a)/3600.0*minDensity())
+func activeHours(cfg profile.Config, minDensity float64, a, b int64) float64 {
+	return math.Max(cfg.Integral(a, b)/3600.0, float64(b-a)/3600.0*minDensity)
 }
 
-func Estimate(used float64, reset int64, proj burn.Projection, hasProj bool, now int64) (Result, bool) {
+func Estimate(t Thresholds, cfg profile.Config, used float64, reset int64, proj burn.Projection, hasProj bool, now int64) (Result, bool) {
 	if !hasProj || proj.Dpct <= 0 || proj.FirstT == 0 || proj.LastT == 0 {
 		return Result{}, false
 	}
-	cfg := profile.Load()
-	activeH := activeHours(cfg, proj.FirstT, proj.LastT)
+	activeH := activeHours(cfg, t.MinDensity, proj.FirstT, proj.LastT)
 	calH := cfg.Integral(now, reset) / 3600.0
 	if activeH <= 0 || calH <= 0 {
 		return Result{}, false
@@ -45,8 +41,8 @@ func Estimate(used float64, reset int64, proj burn.Projection, hasProj bool, now
 	budgetH := remaining / rate
 	res := Result{
 		Hours:   math.Min(budgetH, calH),
-		Low:     math.Min(remaining/(rate*fast()), calH),
-		High:    math.Min(remaining/(rate*slow()), calH),
+		Low:     math.Min(remaining/(rate*t.Fast), calH),
+		High:    math.Min(remaining/(rate*t.Slow), calH),
 		BudgetH: budgetH,
 		CalH:    calH,
 		Bind:    Calendar,

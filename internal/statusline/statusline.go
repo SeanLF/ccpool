@@ -9,7 +9,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
-	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/muesli/termenv"
@@ -92,7 +91,7 @@ func noColorEnv() bool {
 
 func Render(data map[string]any, now int64) string {
 	pal := loadPalette()
-	prof := profile.Load()
+	prof := settings.Profile()
 
 	rl := typedHash(data, "rate_limits", "rate_limits")
 	if rl == nil {
@@ -175,7 +174,7 @@ func Render(data map[string]any, now int64) string {
 
 func RenderCompact(data map[string]any, now int64) string {
 	pal := loadPalette()
-	prof := profile.Load()
+	prof := settings.Profile()
 
 	rl := typedHash(data, "rate_limits", "rate_limits")
 	if rl == nil {

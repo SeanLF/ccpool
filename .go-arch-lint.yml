@@ -6,9 +6,9 @@
 #             may import only other leaf packages.
 #   infra   = store, config, env, clock
 #             may import leaf and infra.
-#   domain  = burn, runway, pool, profile, rhythm, calib, history, analyzer
+#   domain  = burn, runway, pool, profile, rhythm, calib, history
 #             may import leaf and domain only (the domain does no I/O).
-#   surface = report, status, statusline, warn, run, initcmd, configcmd, settings
+#   surface = report, status, statusline, warn, run, initcmd, configcmd, settings, analyzer
 #             may import anything in the lower layers and other surface packages.
 #
 # mayDependOn lists exactly today's edges. An edge that breaks the layering
@@ -70,11 +70,6 @@ deps:
     mayDependOn: [env]
 
   # domain
-  analyzer:
-    mayDependOn:
-      - env # known violation
-      - paths
-      - rb
   burn:
     mayDependOn:
       - rb
@@ -94,9 +89,6 @@ deps:
     mayDependOn:
       - profile
       - rb
-  profile:
-    mayDependOn:
-      - env # known violation
   rhythm:
     mayDependOn:
       - clock # known violation
@@ -106,7 +98,6 @@ deps:
   runway:
     mayDependOn:
       - burn
-      - env # known violation
       - profile
       - rb
 
@@ -118,7 +109,9 @@ deps:
   statusline:
     mayDependOn: [calib, config, env, fmtx, history, paths, pool, profile, rb, settings, store]
   settings:
-    mayDependOn: [env, pool]
+    mayDependOn: [env, pool, profile, runway]
+  analyzer:
+    mayDependOn: [env, paths, rb]
   warn:
     mayDependOn: [config, env, fmtx, pool, profile, rb, settings, store]
   run:

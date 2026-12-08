@@ -3,6 +3,8 @@ package settings
 import (
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/pool"
+	"github.com/SeanLF/ccpool/internal/profile"
+	"github.com/SeanLF/ccpool/internal/runway"
 )
 
 func Rules() pool.Rules {
@@ -15,4 +17,23 @@ func Rules() pool.Rules {
 
 func Stale() int64 {
 	return env.Int64("CCPOOL_STALE_SECS", 120)
+}
+
+func Profile() profile.Config {
+	return profile.Parse(
+		env.String("CCPOOL_PACE_PROFILE", "even"),
+		env.String("CCPOOL_WORK_DAYS", ""),
+		env.String("CCPOOL_WAKE_HOURS", ""),
+		env.String("CCPOOL_PACE_WEIGHTS", ""),
+		env.String("CCPOOL_PACE_HOUR_WEIGHTS", ""),
+		env.Float("CCPOOL_PACE_FLOOR", 0.15),
+	)
+}
+
+func Runway() runway.Thresholds {
+	return runway.Thresholds{
+		Fast:       env.Float("CCPOOL_RUNWAY_FAST", 1.5),
+		Slow:       env.Float("CCPOOL_RUNWAY_SLOW", 0.7),
+		MinDensity: env.Float("CCPOOL_RUNWAY_MIN_DENSITY", 0.5),
+	}
 }
