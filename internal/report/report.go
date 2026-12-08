@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SeanLF/ccpool/internal/profile"
+
 	"github.com/SeanLF/ccpool/internal/calib"
 	"github.com/SeanLF/ccpool/internal/clock"
 	"github.com/SeanLF/ccpool/internal/fmtx"
@@ -67,13 +69,13 @@ func (w Weekly) Stamp() string {
 	}
 }
 
-func PacePhrase(p pool.Pace) string {
+func PacePhrase(p pool.Pace, prof profile.Config) string {
 	rules := settings.Rules()
 	if rules.Coasting(p) {
 		return "reset in " + fmtx.Dur(p.ToReset) + " -- unspent budget is use-it-or-lose-it, burn freely"
 	}
 	frame := "of the week elapsed"
-	if settings.Profile().Scheduled() {
+	if prof.Scheduled() {
 		frame = "of your work-rhythm pace"
 	}
 	el := rb.RoundToInt(p.ElapsedPct)

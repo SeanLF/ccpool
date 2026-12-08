@@ -215,12 +215,13 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 	used, reset := wk.Used, wk.Reset
 	*lines = append(*lines, fmt.Sprintf("WEEKLY   %d%% used  ·  resets in %s  (7d window)", rb.RoundToInt(used), fmtx.Dur(reset-now)))
 
-	p := pool.GetPace(settings.Profile(), used, reset, now)
+	prof := settings.Profile()
+	p := pool.GetPace(prof, used, reset, now)
 	paceWarn := settings.Rules().PaceWarn(p)
 	daysLeft := math.Max(float64(reset-now)/86400.0, 0.0001)
 	remaining := math.Max(100.0-used, 0.0)
 	todayCap := clampF(math.Min(remaining, remaining/daysLeft), 0, 100)
-	even := settings.Profile().Uniform()
+	even := prof.Uniform()
 	word := "your work-rhythm pace"
 	if even {
 		word = "even-burn pace"
@@ -268,7 +269,7 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 			*lines = append(*lines, "         burn: history read failed -- projection unknown, retry (a busy or unreachable database)")
 		}
 	}
-	if r, ok := runway.Estimate(settings.Runway(), settings.Profile(), used, reset, proj, hasProj, now); ok {
+	if r, ok := runway.Estimate(settings.Runway(), prof, used, reset, proj, hasProj, now); ok {
 		*lines = append(*lines, "         runway: "+runway.Phrase(r, reset-now))
 	}
 	return paceWarn
