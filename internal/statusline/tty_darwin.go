@@ -29,3 +29,8 @@ func ttyPath() string {
 	}
 	return ""
 }
+
+const (
+	termiosGet = unix.TIOCGETA
+	termiosSet = unix.TIOCSETA
+)

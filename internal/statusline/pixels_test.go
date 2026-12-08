@@ -219,8 +219,8 @@ func TestPixelsApprovedTerminals(t *testing.T) {
 		t.Errorf("herdr after approval = %v, want approved", st)
 	}
 	t.Setenv("TERM_PROGRAM", "rex")
-	if _, st := Pixels(); st != PixelBlocked {
-		t.Errorf("rex inside an unapproved herdr = %v, want blocked", st)
+	if key, st := Pixels(); key != "herdr" || st != PixelApproved {
+		t.Errorf("rex inside approved herdr = %q %v, want herdr approved", key, st)
 	}
 }
 
@@ -267,5 +267,64 @@ func TestPixelSetupDryRunNeverProbes(t *testing.T) {
 	}
 	if _, err := os.Stat(paths.PixelTerminals()); err == nil {
 		t.Error("dry run wrote the approvals file")
+	}
+}
+
+func TestTermKeyNamesTheInnermostLayer(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"kitty launched from iTerm", map[string]string{"TERM_PROGRAM": "iTerm.app", "TERM": "xterm-kitty"}, "kitty"},
+		{"ghostty inside zellij", map[string]string{"TERM_PROGRAM": "ghostty", "ZELLIJ": "0"}, "zellij"},
+		{"rex inside screen", map[string]string{"TERM_PROGRAM": "rex", "STY": "1.pts"}, "screen"},
+		{"tmux inside herdr", map[string]string{"TERM_PROGRAM": "tmux", "TMUX": "x", "HERDR_SESSION": "s"}, "tmux"},
+		{"plain rex", map[string]string{"TERM_PROGRAM": "rex"}, "rex"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			clearPixelEnv(t)
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
+			if got := termKey(); got != c.want {
+				t.Errorf("termKey() = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestApprovalsKeepNamesWithSpaces(t *testing.T) {
+	clearPixelEnv(t)
+	if err := ApprovePixelTerminal("my term"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApprovePixelTerminal("my term"); err != nil {
+		t.Fatal(err)
+	}
+	if got := approvedTerms(); len(got) != 1 || got[0] != "my term" {
+		t.Errorf("approved = %q, want [my term]", got)
+	}
+}
+
+func TestProbeDone(t *testing.T) {
+	const ok, da1 = "\x1b_Gi=31;OK\x1b\\", "\x1b[?62;22c"
+	cases := []struct {
+		name  string
+		reply string
+		quiet int
+		want  bool
+	}{
+		{"OK before DA1 keeps reading", ok, 0, false},
+		{"OK then DA1 is done", ok + da1, 0, true},
+		{"DA1 only waits for a late OK", da1, lateTicks - 1, false},
+		{"DA1 then quiet long enough", da1, lateTicks, true},
+		{"nothing yet", "", lateTicks, false},
+	}
+	for _, c := range cases {
+		if got := probeDone([]byte(c.reply), c.quiet); got != c.want {
+			t.Errorf("%s: probeDone = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

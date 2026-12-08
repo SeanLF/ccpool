@@ -985,3 +985,14 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   docs confirm placeholders (kitty 0.28+, Ghostty), plus Rex, checked by hand. WezTerm, Warp,
   Zellij and VS Code had no placeholder support in their trackers in December 2026. Names, not
   versions, are saved, so a terminal update doesn't silently drop the image.
+
+## 2026-12-08: kitty leaves the built-in pixel list; a multiplexer is the terminal it names
+
+- **Supersedes:** the built-in list and the multiplexer rule in the entry above.
+- **Decision:** only Rex and Ghostty draw the image without the init check. kitty goes through the
+  check. Inside tmux, Herdr, Zellij or screen, the terminal is named after the multiplexer, so
+  the check tests it, and Rex inside screen is "screen", not "rex".
+- **Why:** Unicode placeholders arrived in kitty 0.28, distributions still ship older kitty, and
+  kitty sets no version variable to gate on. Ghostty has had them in every release since 1.0.
+  Zellij and screen don't set TERM_PROGRAM, so the old rule named the outer terminal and could
+  never approve them.
