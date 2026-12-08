@@ -34,6 +34,7 @@ var (
 	pixDim     = color.NRGBA{100, 100, 100, 255}
 	pixLight   = color.NRGBA{245, 245, 245, 255}
 	pixDark    = color.NRGBA{30, 30, 30, 255}
+	pixTrack   = color.NRGBA{128, 128, 128, 56}
 )
 
 func pixelBarAt(now int64) barFunc {
@@ -96,6 +97,9 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 	if paceFrac >= 0 {
 		pk = min(int(paceFrac*days), days-1)
 		paceY = pixH - rb.RoundToInt((paceFrac*days-float64(pk))*pixH)
+	}
+	if pk >= 0 {
+		rect(pk*pixCol+4, 0, (pk+1)*pixCol-4, pixH, pixTrack)
 	}
 	for k := range days {
 		x0, x1 := k*pixCol+4, (k+1)*pixCol-4
