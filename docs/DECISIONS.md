@@ -951,3 +951,23 @@ Claude Code statusline and judged by the user; the rejected options are listed s
 - **Why:** the user's call. The bar is a glanceable early signal; the other surfaces act on it, so
   they keep the margin that stops them from nagging. `ccpool status` can say "on pace" at +2 while
   the bar is red; that gap is intended.
+
+## 2026-12-08: The week is 7 day cells again, with red that scales, and pixels where the terminal allows
+
+- **Supersedes:** the 8-cell bar with an inserted pace tick, and, for the bar only, "red at 1 point"
+  above. The `N%↑` number still turns red at +1.
+- **Decision:** the week is 7 cells, one day's share each, filled to 8 heights. An empty cell up to
+  today is a dim `▁` (budget you can still spend); a later one is `·`. Over pace, red marks only
+  spending past the pace point, and its shade deepens from a pale rose at +1 to full red at +10.
+  When spending passes the top of today's cell, that cell splits: neutral up to the pace level, red
+  background above. On Rex, outside any multiplexer, the bar is drawn as a 7-cell image instead:
+  the statusline uploads a PNG with the Kitty graphics protocol to Claude Code's own terminal device
+  and prints Kitty Unicode placeholders, which Claude Code passes through. `CCPOOL_PIXELS=0` turns
+  it off. Every failure falls back to the text bar.
+- **Why:** the 8-cell bar hid where you are inside today: a cell was an eighth of the week and could
+  only be full or half full, and the tick moved by a whole slot at midnight. A whole red cell for a
+  2-point overage was a bigger warning than the overage. Claude Code strips Kitty, iTerm and sixel
+  images from statusline output (tested on 2.1.340), and runs the command without a controlling
+  terminal, so the upload goes to the terminal device of the nearest ancestor that has one.
+  Kitty and Ghostty use the same protocol but are untested through Claude Code; Herdr and tmux
+  can't be checked from a statusline, so they get text.

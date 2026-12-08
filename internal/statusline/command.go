@@ -60,7 +60,11 @@ func Command(now int64, embed bool) {
 	if embed {
 		line = RenderCompact(data, now)
 	} else {
-		line = Render(data, now)
+		bar := barFunc(dayBar)
+		if pixelsOK() {
+			bar = pixelBar
+		}
+		line = render(data, now, bar)
 	}
 	if line != "" {
 		fmt.Print(line)
