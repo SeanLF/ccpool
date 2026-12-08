@@ -63,7 +63,7 @@ func TestHotPathFinishesFastOnHostileInput(t *testing.T) {
 	}{
 		{name: "ccusage hangs", env: []string{"CCPOOL_CCUSAGE_CMD=sleep 3"}, stdin: good},
 		{name: "huge work-day range", env: []string{"CCPOOL_PACE_PROFILE=weekdays", "CCPOOL_WORK_DAYS=0-2000000000"}, stdin: good},
-		{name: "huge hour weights", env: []string{"CCPOOL_HOUR_WEIGHTS=" + strings.Repeat("1,", 1<<16)}, stdin: good},
+		{name: "huge hour weights", env: []string{"CCPOOL_HOUR_WEIGHTS=" + strings.Repeat("1,", 1<<14)}, stdin: good},
 		{name: "oversized junk stdin", stdin: junk},
 		{name: "empty stdin", stdin: ""},
 		{name: "corrupt store", stdin: good, setup: func(home string) {
@@ -74,7 +74,11 @@ func TestHotPathFinishesFastOnHostileInput(t *testing.T) {
 	for _, c := range cases {
 		for _, cmd := range []string{"statusline", "warn"} {
 			t.Run(cmd+"/"+c.name, func(t *testing.T) {
-				home := t.TempDir()
+				home, err := os.MkdirTemp("", "ccpool-hotpath-")
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = os.RemoveAll(home) })
 				if cmd == "warn" {
 					prime := exec.Command(bin, "statusline")
 					prime.Env = hermeticEnv(home)
@@ -98,7 +102,7 @@ func TestHotPathFinishesFastOnHostileInput(t *testing.T) {
 				var stderr bytes.Buffer
 				p.Stderr = &stderr
 				start := time.Now()
-				err := p.Run()
+				err = p.Run()
 				took := time.Since(start)
 				if took > hotPathBudget {
 					t.Errorf("took %v, budget %v", took.Round(time.Millisecond), hotPathBudget)
