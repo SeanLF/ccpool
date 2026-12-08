@@ -78,3 +78,14 @@ func TestRunway(t *testing.T) {
 		t.Errorf("override = %+v, want %+v", got, want)
 	}
 }
+
+func TestHistoryMinInterval(t *testing.T) {
+	t.Setenv("CCPOOL_HISTORY_MIN_INTERVAL", "")
+	if got := HistoryMinInterval(); got != 60 {
+		t.Errorf("default = %d, want 60", got)
+	}
+	t.Setenv("CCPOOL_HISTORY_MIN_INTERVAL", "5")
+	if got := HistoryMinInterval(); got != 5 {
+		t.Errorf("override = %d, want 5", got)
+	}
+}

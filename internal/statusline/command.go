@@ -15,7 +15,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/config"
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
-	"github.com/SeanLF/ccpool/internal/history"
 	"github.com/SeanLF/ccpool/internal/paths"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/store"
@@ -101,7 +100,7 @@ func capture(s *store.Store, raw []byte, data map[string]any, now int64) {
 	if !ok {
 		return
 	}
-	if row, appendRow := history.Prepare(s, data, now); appendRow {
+	if row, appendRow := prepareHistory(s, data, now); appendRow {
 		if err := s.CaptureAndAppend(sid, now, body, row); err != nil {
 			diag.Warn("capture+append failed", "err", err)
 		}

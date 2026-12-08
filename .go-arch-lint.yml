@@ -80,10 +80,7 @@ deps:
       - store # known violation
   history:
     mayDependOn:
-      - calib
-      - env # known violation
       - rb
-      - store # known violation
   pool:
     mayDependOn:
       - profile
