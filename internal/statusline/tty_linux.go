@@ -49,3 +49,8 @@ func ttyPath() string {
 	}
 	return ""
 }
+
+const (
+	termiosGet = unix.TCGETS
+	termiosSet = unix.TCSETS
+)

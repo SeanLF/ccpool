@@ -107,7 +107,7 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 				rect(x0, pixH-4, x1, pixH, pixDim)
 			} else {
 				mid := (x0 + x1) / 2
-				rect(mid-2, pixH-5, mid+2, pixH-1, pixDim)
+				rect(mid-5, pixH-11, mid+5, pixH-1, pixDim)
 			}
 			continue
 		}
@@ -137,7 +137,9 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func kittyUpload(data []byte) []byte {
+func kittyUpload(data []byte) []byte { return kittyUploadAs(pixID, data) }
+
+func kittyUploadAs(id int, data []byte) []byte {
 	enc := base64.StdEncoding.EncodeToString(data)
 	var b bytes.Buffer
 	for i := 0; i < len(enc); i += 4096 {
@@ -148,7 +150,7 @@ func kittyUpload(data []byte) []byte {
 		}
 		ctl := fmt.Sprintf("q=2,m=%d", more)
 		if i == 0 {
-			ctl = fmt.Sprintf("a=T,U=1,i=%d,f=100,c=%d,r=1,q=2,m=%d", pixID, days, more)
+			ctl = fmt.Sprintf("a=T,U=1,i=%d,f=100,c=%d,r=1,q=2,m=%d", id, days, more)
 		}
 		b.WriteString("\x1b_G" + ctl + ";" + enc[i:end] + "\x1b\\")
 	}
@@ -177,9 +179,11 @@ func upload(path string, data []byte) error {
 	return errShortWrite
 }
 
-func placeholders() string {
+func placeholders() string { return placeholdersFor(pixID) }
+
+func placeholdersFor(id int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "\x1b[38;5;%dm", pixID)
+	fmt.Fprintf(&b, "\x1b[38;5;%dm", id)
 	for c := range days {
 		b.WriteString("\U0010EEEE" + placeholderMarks[0] + placeholderMarks[c])
 	}

@@ -1,7 +1,6 @@
 package statusline
 
 import (
-	"bufio"
 	"bytes"
 	"fmt"
 	"io"
@@ -9,11 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/SeanLF/ccpool/internal/paths"
-	"golang.org/x/sys/unix"
-	"golang.org/x/term"
 )
 
 type PixelState int
@@ -26,26 +22,34 @@ const (
 	PixelUntested
 )
 
+const (
+	probeID    = 174
+	probeTicks = 20
+	lateTicks  = 5
+)
+
 var (
-	builtinPixelTerms = []string{"rex", "kitty", "ghostty"}
+	builtinPixelTerms = []string{"rex", "ghostty"}
 	editorVars        = []string{"NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"}
-	muxVars           = map[string]string{"TMUX": "tmux", "STY": "screen", "ZELLIJ": "zellij", "HERDR_SESSION": "herdr"}
+	muxNames          = []string{"tmux", "herdr", "zellij", "screen"}
+	muxVars           = [][2]string{{"ZELLIJ", "zellij"}, {"STY", "screen"}, {"TMUX", "tmux"}, {"HERDR_SESSION", "herdr"}}
 	da1Reply          = regexp.MustCompile(`\x1b\[\?[0-9;]*c`)
 )
 
-const (
-	lateReply = 500 * time.Millisecond
-	pollStep  = 50 * time.Millisecond
-)
-
 func termKey() string {
-	if p := strings.ToLower(strings.TrimSpace(os.Getenv("TERM_PROGRAM"))); p != "" {
-		return p
+	prog := strings.ToLower(strings.TrimSpace(os.Getenv("TERM_PROGRAM")))
+	if slices.Contains(muxNames, prog) {
+		return prog
 	}
-	if t := os.Getenv("TERM"); t == "xterm-kitty" {
+	for _, mv := range muxVars {
+		if os.Getenv(mv[0]) != "" {
+			return mv[1]
+		}
+	}
+	if os.Getenv("TERM") == "xterm-kitty" {
 		return "kitty"
 	}
-	return ""
+	return prog
 }
 
 func Pixels() (string, PixelState) {
@@ -55,11 +59,6 @@ func Pixels() (string, PixelState) {
 	}
 	for _, v := range editorVars {
 		if os.Getenv(v) != "" {
-			return key, PixelBlocked
-		}
-	}
-	for v, owner := range muxVars {
-		if os.Getenv(v) != "" && owner != key {
 			return key, PixelBlocked
 		}
 	}
@@ -84,7 +83,13 @@ func approvedTerms() []string {
 	if err != nil {
 		return nil
 	}
-	return strings.Fields(string(raw))
+	var out []string
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		if t := strings.TrimSpace(line); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func ApprovePixelTerminal(key string) error {
@@ -107,48 +112,65 @@ func ApprovePixelTerminal(key string) error {
 
 func kittyReplyOK(reply []byte) bool { return bytes.Contains(reply, []byte("\x1b_Gi=31;OK\x1b\\")) }
 
-func queryKitty(tty *os.File, wait time.Duration) (bool, error) {
-	fd := int(tty.Fd())
-	old, err := term.MakeRaw(fd)
+func probeDone(reply []byte, quiet int) bool {
+	return da1Reply.Match(reply) && (kittyReplyOK(reply) || quiet >= lateTicks)
+}
+
+func queryKitty(fd int) (bool, error) {
+	restore, err := probeMode(fd)
 	if err != nil {
 		return false, err
 	}
-	defer func() { _ = term.Restore(fd, old) }()
-	if _, err := tty.WriteString("\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[c"); err != nil {
+	defer restore()
+	if err := ttyWrite(fd, []byte("\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[c")); err != nil {
 		return false, err
 	}
 	var reply []byte
 	buf := make([]byte, 256)
-	left := int(wait / pollStep)
-	sawDA1 := false
-	for ; left > 0 && !kittyReplyOK(reply); left-- {
-		if !sawDA1 && da1Reply.Match(reply) {
-			sawDA1 = true
-			left = min(left, int(lateReply/pollStep))
-		}
-		n, err := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, int(pollStep/time.Millisecond))
-		if err != nil && err != unix.EINTR {
-			return false, err
-		}
-		if n <= 0 {
-			continue
-		}
-		k, err := tty.Read(buf)
+	quiet := 0
+	for range probeTicks {
+		n, err := ttyRead(fd, buf)
 		if err != nil {
 			return false, err
 		}
-		reply = append(reply, buf[:k]...)
+		if n > 0 {
+			reply = append(reply, buf[:n]...)
+			quiet = 0
+		} else {
+			quiet++
+		}
+		if probeDone(reply, quiet) {
+			break
+		}
+	}
+	for {
+		if n, err := ttyRead(fd, buf); err != nil || n == 0 {
+			break
+		}
 	}
 	return kittyReplyOK(reply), nil
 }
 
+func readAnswer(fd int) string {
+	var line []byte
+	b := make([]byte, 1)
+	for len(line) < 64 {
+		n, err := ttyRead(fd, b)
+		if err != nil || n == 0 || b[0] == '\n' {
+			break
+		}
+		line = append(line, b[0])
+	}
+	return strings.ToLower(strings.TrimSpace(string(line)))
+}
+
 func ProbePixels(out io.Writer) (bool, error) {
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	fd, err := openProbeTTY()
 	if err != nil {
 		return false, err
 	}
-	defer tty.Close()
-	ok, err := queryKitty(tty, 2*time.Second)
+	defer ttyClose(fd)
+	ok, err := queryKitty(fd)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -156,13 +178,12 @@ func ProbePixels(out io.Writer) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, err := tty.Write(kittyUpload(img)); err != nil {
+	if err := ttyWrite(fd, kittyUploadAs(probeID, img)); err != nil {
 		return false, err
 	}
-	fmt.Fprintf(out, "\n    %s\n\n", placeholders())
+	fmt.Fprintf(out, "\n    %s\n\n", placeholdersFor(probeID))
 	fmt.Fprint(out, "Do you see a small bar chart just above (grey columns, one topped with red)? [y/N] ")
-	line, _ := bufio.NewReader(tty).ReadString('\n')
-	ans := strings.ToLower(strings.TrimSpace(line))
+	ans := readAnswer(fd)
 	return ans == "y" || ans == "yes", nil
 }
 
