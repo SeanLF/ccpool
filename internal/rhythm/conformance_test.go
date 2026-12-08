@@ -12,10 +12,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/golden"
 )
 
-// The rendered `ccpool rhythm` output must stay byte-identical to the committed goldens
-// (conformance/golden/, Go-defined). For each fixture we stage the SAME transcript corpus in one temp
-// dir, point CCPOOL_PROJECTS at it, pin TZ + Go's time.Local to the fixture zone, and diff the output.
-
 type rhythmFixture struct {
 	Name  string            `json:"name"`
 	Now   json.Number       `json:"now"`
@@ -30,8 +26,6 @@ type fileSpec struct {
 	Raw    []rawSpec   `json:"raw"`
 }
 
-// eventSpec expands to `count` lines at hour h:30 UTC for each day in [day_from, day_to] and each h
-// in hours — the UTC date coming from (now - day*86400), the way the Ruby test builds its corpus.
 type eventSpec struct {
 	DayFrom json.Number   `json:"day_from"`
 	DayTo   json.Number   `json:"day_to"`
@@ -39,7 +33,6 @@ type eventSpec struct {
 	Count   json.Number   `json:"count"`
 }
 
-// rawSpec writes a verbatim timestamp `count` times (for the negative-TZ rollover case).
 type rawSpec struct {
 	Timestamp string      `json:"timestamp"`
 	Count     json.Number `json:"count"`
@@ -63,7 +56,7 @@ func TestRhythmConformance(t *testing.T) {
 				t.Setenv(k, v)
 			}
 			loc := loadZone(t, fx.TZ)
-			time.Local = loc // pin Go's zone to the fixture TZ (rhythm renders in local time)
+			time.Local = loc
 			t.Setenv("TZ", fx.TZ)
 
 			now, err := fx.Now.Int64()
@@ -82,7 +75,6 @@ func TestRhythmConformance(t *testing.T) {
 	}
 }
 
-// stageCorpus writes each fixture file's transcript lines under the projects dir.
 func stageCorpus(t *testing.T, projects string, fx rhythmFixture, now int64) {
 	t.Helper()
 	for _, fsp := range fx.Files {
@@ -120,7 +112,6 @@ func stageCorpus(t *testing.T, projects string, fx rhythmFixture, now int64) {
 	}
 }
 
-// fmtHour renders the "THH:30:00Z" tail with a zero-padded hour (mirrors the Ruby strftime).
 func fmtHour(h int) string {
 	hh := "0" + itoa(h)
 	return "T" + hh[len(hh)-2:] + ":30:00Z"

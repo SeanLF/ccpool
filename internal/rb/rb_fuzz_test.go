@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// Fuzz the rb coercions: none of these may panic (they sit under the fail-open hot path).
-
 func FuzzParseObject(f *testing.F) {
 	seeds := []string{
 		"", "{}", `{"a":1}`, `{"a":`, "[1,2,3]", "null", "1e400",
@@ -19,7 +17,7 @@ func FuzzParseObject(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
 		m := ParseObject(b)
-		// Exercise reading values back the canonical way (Num) so numeric decode paths run.
+
 		for _, v := range m {
 			_, _ = Num(v)
 		}
@@ -50,8 +48,6 @@ func FuzzToF(f *testing.F) {
 	f.Fuzz(func(t *testing.T, s string) { _ = ToF(s) })
 }
 
-// FuzzRoundFmt feeds random float bits into the rounding/formatting helpers (incl. NaN, ±Inf,
-// subnormals, huge magnitudes). None may panic; Fmt1 must always return a parseable-ish string.
 func FuzzRoundFmt(f *testing.F) {
 	seeds := []uint64{
 		0, math.Float64bits(0.5), math.Float64bits(1.25), math.Float64bits(-2.5),
@@ -64,7 +60,7 @@ func FuzzRoundFmt(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, bits uint64, n int) {
 		x := math.Float64frombits(bits)
-		// Clamp n to a sane range; RoundN uses Pow(10,n) and a wild n is not a real caller input.
+
 		if n < -20 {
 			n = -20
 		}

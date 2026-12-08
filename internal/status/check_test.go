@@ -10,9 +10,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// After a corruption heal: `check` (automation) shows a brief pointer WITHOUT consuming the breadcrumb,
-// and `status` (human) shows the full notice and clears it. The regression guarded here is that an
-// autonomous check must not silently eat the one recovery notice before a human sees it.
 func TestRecoveryNudgeCheckDoesNotConsumeStatusClears(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "ccpool.db")
@@ -20,7 +17,6 @@ func TestRecoveryNudgeCheckDoesNotConsumeStatusClears(t *testing.T) {
 	t.Setenv("CCPOOL_DB", dbPath)
 	t.Setenv("CCPOOL_CONFIG", filepath.Join(dir, "no-config.json"))
 
-	// Heal an empty store to create the breadcrumb: seed, back up, corrupt-header, reopen.
 	s, _ := store.Open()
 	_ = s.AppendHistory(store.HistoryRow{T: 1, Wk: 1})
 	_, _ = s.BackupIfStale(1000, 86400)
@@ -29,35 +25,31 @@ func TestRecoveryNudgeCheckDoesNotConsumeStatusClears(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _ := store.Open()
-	h.Close() // heals + drops the breadcrumb
+	h.Close()
 
-	// An autonomous `check` first: points at status, must NOT clear the breadcrumb.
 	chk, _ := Report(1720000000)
 	cj := strings.Join(chk, "\n")
 	if !strings.Contains(cj, "corrupted and rebuilt") || !strings.Contains(cj, "ccpool status") {
 		t.Fatalf("check should point at status, got:\n%s", cj)
 	}
-	// A second check still shows it (not consumed).
+
 	if chk2, _ := Report(1720000000); !strings.Contains(strings.Join(chk2, "\n"), "corrupted and rebuilt") {
 		t.Fatal("check must not consume the recovery notice")
 	}
 
-	// Now a human `status`: full detail (restored count + quarantine), and it clears.
 	sj := strings.Join(Status(1720000000), "\n")
 	if !strings.Contains(sj, "history rows restored") || strings.Contains(sj, "no data yet. Wire") {
 		t.Fatalf("status should show the full recovery detail:\n%s", sj)
 	}
-	// Cleared: check and status are now quiet.
+
 	if chk3, _ := Report(1720000000); strings.Contains(strings.Join(chk3, "\n"), "corrupted and rebuilt") {
 		t.Fatal("breadcrumb should clear after status shows it")
 	}
 }
 
-// An unreadable store (locked/corrupt) is not a fresh install: Status must name it, not tell the user
-// to wire up a statusline that is already wired. Regression guard for the LOUD-command misdirection.
 func TestStatusUnreadableStoreIsNotFreshInstall(t *testing.T) {
 	dir := t.TempDir()
-	dbDir := filepath.Join(dir, "ccpool.db") // a directory at the DB path -> store.Open non-OK
+	dbDir := filepath.Join(dir, "ccpool.db")
 	if err := os.MkdirAll(dbDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -74,9 +66,6 @@ func TestStatusUnreadableStoreIsNotFreshInstall(t *testing.T) {
 	}
 }
 
-// absentOrCorrupt keys off the store read state now that snapshots live in the DB: StateOK (zero rows)
-// is warm-up; a non-OK store is genuinely unreadable, and we keep the truthful busy-vs-corrupt split
-// rather than a false corruption alarm on a merely-busy DB.
 func TestAbsentOrCorrupt(t *testing.T) {
 	cases := []struct {
 		st   store.ReadState
@@ -93,9 +82,6 @@ func TestAbsentOrCorrupt(t *testing.T) {
 	}
 }
 
-// With snapshots and history in one store, "history unreadable while snapshots readable" can't be
-// staged (an unreadable store loses both), so the burn-projection-unavailable lines are covered here
-// instead of in conformance. A non-OK histState with no projection must name why burn is missing.
 func TestWeeklyLinesHistStateBurnMessage(t *testing.T) {
 	const now = 1720000000
 	wk := pool.Window{Used: 50, Reset: now + 3*86400}
@@ -105,7 +91,7 @@ func TestWeeklyLinesHistStateBurnMessage(t *testing.T) {
 	}{
 		{store.StateCorrupt, "history unreadable"},
 		{store.StateTransient, "history read failed"},
-		{store.StateOK, ""}, // OK + no projection -> no burn line at all
+		{store.StateOK, ""},
 	}
 	for _, c := range cases {
 		var lines []string

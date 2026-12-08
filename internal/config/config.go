@@ -1,9 +1,3 @@
-// Package config reads a user's persisted ccpool choices from ~/.ccpool/ccpool.json. It is the
-// middle layer of env > file > default: internal/env consults it after os env, before the builtin
-// default. Fail-open: a missing OR corrupt file yields an empty, usable Config (hot-path callers
-// ignore the error), while on-demand callers (config show/init) surface it. Detection seeds it once
-// off the hot path; see Detect. Data that must honour the on-disk json.Number contract stays in rb;
-// this is user config, decoded with plain stdlib json into pointer fields so absent != zero.
 package config
 
 import (
@@ -45,32 +39,25 @@ type History struct {
 	MinInterval *int     `json:"min_interval,omitempty"`
 }
 
-// Load reads and decodes the config file. The returned *Config is ALWAYS non-nil and usable, even on
-// error (empty config), so hot-path callers can ignore err and fail open; on-demand callers report it.
 func Load() (*Config, error) {
 	c := &Config{}
 	b, err := os.ReadFile(paths.Config())
 	if err != nil {
 		if os.IsNotExist(err) {
-			return c, nil // absent is normal: zero-config default
+			return c, nil
 		}
-		return c, err // unreadable: surface for on-demand, empty c for hot path
+		return c, err
 	}
 	if err := json.Unmarshal(b, c); err != nil {
-		return &Config{}, err // corrupt: empty usable config + the error
+		return &Config{}, err
 	}
 	return c, nil
 }
 
-// HooksEnabled reports whether the hooks should run (default true; only an explicit enabled:false
-// disables). Named HooksEnabled, not Enabled, because Config already has an Enabled field.
 func (c *Config) HooksEnabled() bool {
 	return c.Enabled == nil || *c.Enabled
 }
 
-// HooksEnabled resolves the kill-switch fail-open: CCPOOL_ENABLED env (escape hatch) > file enabled >
-// true. A missing OR corrupt config never disables (an inability to read config must not silence the
-// tool). Errors are swallowed here by design (hot path).
 func HooksEnabled() bool {
 	if v, ok := os.LookupEnv("CCPOOL_ENABLED"); ok {
 		return v != "0" && !strings.EqualFold(v, "false")
@@ -79,9 +66,6 @@ func HooksEnabled() bool {
 	return c.HooksEnabled()
 }
 
-// Lookup returns the file's value for an env key in string form (as if the env var were set), present
-// only when the field is set. This lets internal/env flow file values through the same parse+validate
-// path as env values.
 func (c *Config) Lookup(envKey string) (string, bool) {
 	switch envKey {
 	case "CCPOOL_PACE_PROFILE":
@@ -120,8 +104,6 @@ func (c *Config) Lookup(envKey string) (string, bool) {
 	return "", false
 }
 
-// --- small extractors ---
-
 func pick[T, R any](group *T, f func(*T) *R) *R {
 	if group == nil {
 		return nil
@@ -158,8 +140,6 @@ func csv(fs []float64) string {
 	return strings.Join(parts, ",")
 }
 
-// Merge returns base with each NIL field filled from add -- never overwriting a value base already
-// has (fill-missing-only, so re-seeding can't clobber a user's edits).
 func Merge(base, add *Config) *Config {
 	if base == nil {
 		base = &Config{}
@@ -248,7 +228,6 @@ func mergeHistory(b, a *History) *History {
 	return b
 }
 
-// Write marshals c (indented) to path atomically (temp + rename).
 func Write(path string, c *Config) error {
 	b, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {

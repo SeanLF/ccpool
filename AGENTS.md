@@ -61,7 +61,6 @@ intentional. Changing one needs a reason in `docs/DECISIONS.md`, not a tidy-up.
 - Idiomatic Go per `docs/standards/go.md`: errors as values (`%w`, `errors.Is`), typed constants for
   the `fresh/estimated/stale`-style tiers, comma-ok on every type assertion (adversarial payloads
   must not panic), small concrete types over interfaces. Read env fresh per call (honours test env).
-- Terse WHY-comments over what-comments. Explain the non-obvious decision, not the syntax.
 - Match the surrounding file's density and naming; short math/time locals (`h`, `t`, `n`, `r`) are
   conventional. `gofumpt` + `staticcheck` are the gate — keep both clean.
 

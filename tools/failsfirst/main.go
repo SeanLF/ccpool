@@ -1,8 +1,3 @@
-// Command failsfirst is the fails-first probe: `go run ./tools/failsfirst BRANCH`. The tests a branch adds or
-// changes since main are run against main's code; they must include a failure, or they don't prove the change.
-// Exit 0 when they do (or there are none, or NO_FAILFIRST=1 skips the probe for a pure refactor), 1 when they
-// pass on main, 2 when the probe could not run or the tests crashed with no failed assertion or build error.
-// The last line on stdout is `fails-first: <verdict>`; everything else goes to stderr.
 package main
 
 import (
@@ -21,7 +16,6 @@ import (
 	"syscall"
 )
 
-// Verdict is the probe's last line, minus the "fails-first: " prefix.
 type Verdict string
 
 const (
@@ -32,7 +26,6 @@ const (
 	Skipped      Verdict = "skipped (NO_FAILFIRST=1)"
 )
 
-// ExitCode is 1 only when the tests pass on main; errors are exit 2 and never reach here.
 func (v Verdict) ExitCode() int {
 	if v == PassedOnMain {
 		return 1
@@ -40,23 +33,19 @@ func (v Verdict) ExitCode() int {
 	return 0
 }
 
-// Change is one line of `git diff --name-status`.
 type Change struct{ Status, Path string }
 
-// parseNameStatus reads `git diff --name-status -z --no-renames` output. NUL-separated, so a non-ASCII path
-// is not C-quoted.
 func parseNameStatus(out string) []Change {
 	t := strings.Split(out, "\x00")
 	var cs []Change
 	for i := 0; i+1 < len(t); i += 2 {
-		if t[i+1] != "" { // a truncated pair leaves an empty path
+		if t[i+1] != "" {
 			cs = append(cs, Change{t[i], t[i+1]})
 		}
 	}
 	return cs
 }
 
-// kept drops deletions and type changes: only added or modified files can be overlaid onto main.
 func kept(cs []Change) []Change {
 	var out []Change
 	for _, c := range cs {
@@ -77,13 +66,10 @@ func testFilesOf(cs []Change) []string {
 	return out
 }
 
-// isFixture: the data a test reads, which the branch may have changed alongside it. Without it a test that
-// passes on main's old golden would look like it proves nothing, or one that needs a new fixture would crash.
 func isFixture(p string) bool {
 	return strings.HasPrefix(p, "testdata/") || strings.Contains(p, "/testdata/") || strings.HasPrefix(p, "conformance/")
 }
 
-// overlayOf is every file to copy from the branch onto main: the tests plus their fixtures and goldens.
 func overlayOf(cs []Change) []string {
 	var out []string
 	for _, c := range cs {
@@ -94,7 +80,6 @@ func overlayOf(cs []Change) []string {
 	return out
 }
 
-// packageDirs is the unique, sorted `go test` arguments for the test files' directories ("." for the root).
 func packageDirs(tests []string) []string {
 	seen := map[string]bool{}
 	var out []string
@@ -112,8 +97,6 @@ func packageDirs(tests []string) []string {
 	return out
 }
 
-// classify judges a `go test` run on main. ok is false when the failure proves nothing (a crash with no failed
-// assertion, a timeout, a missing toolchain): the caller reports that as an error.
 func classify(exitCode int, output string) (v Verdict, ok bool) {
 	if exitCode == 0 {
 		return PassedOnMain, true
@@ -129,7 +112,7 @@ func classify(exitCode int, output string) (v Verdict, ok bool) {
 	switch {
 	case hasLine("--- FAIL:"):
 		return Proved, true
-	// A test that can't compile against main uses something the change adds.
+
 	case strings.Contains(output, "[build failed]") || strings.Contains(output, "[setup failed]"):
 		return ProvedBuild, true
 	}
@@ -148,7 +131,6 @@ func git(dir string, args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// probe runs branch's new tests in a throwaway worktree of main and returns the verdict.
 func probe(ctx context.Context, branch, cwd string, stderr io.Writer) (Verdict, error) {
 	top, err := git(cwd, "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -174,7 +156,7 @@ func probe(ctx context.Context, branch, cwd string, stderr io.Writer) (Verdict, 
 	if _, err := git(root, "worktree", "add", "--detach", wt, "main"); err != nil {
 		return "", err
 	}
-	// Registered before the overlay so a half-written one is still removed; --force because it is dirty.
+
 	defer func() {
 		if _, err := git(root, "worktree", "remove", "--force", wt); err != nil {
 			fmt.Fprintln(stderr, "fails-first: warning:", err)
@@ -206,7 +188,7 @@ func probe(ctx context.Context, branch, cwd string, stderr io.Writer) (Verdict, 
 		if !errors.As(err, &ee) {
 			return "", err
 		}
-		code = ee.ExitCode() // -1 when a signal killed it, which classify treats as no proof
+		code = ee.ExitCode()
 	}
 	v, ok := classify(code, out.String())
 	if !ok {
@@ -230,7 +212,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		fmt.Fprintln(stdout, "fails-first: error:", err)
 		return 2
 	}
-	// A Ctrl-C or kill stops go test and returns here, so the worktree's defer still runs.
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	v, err := probe(ctx, args[0], cwd, stderr)

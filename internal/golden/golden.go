@@ -1,7 +1,3 @@
-// Package golden supports golden-file conformance tests. Each command's output is captured as a
-// committed golden (conformance/golden/), and the suite diffs Go output against it byte-for-byte.
-// Go is the source of truth: after an intentional, reviewed output change, refresh the goldens with
-// CCPOOL_UPDATE_GOLDEN=1 (which rewrites them to the current Go output).
 package golden
 
 import (
@@ -13,8 +9,6 @@ import (
 
 var update = os.Getenv("CCPOOL_UPDATE_GOLDEN") == "1"
 
-// Assert compares got against the committed golden at path (a repo-relative path is fine). With
-// CCPOOL_UPDATE_GOLDEN=1 it (re)writes the golden to got instead of comparing.
 func Assert(t *testing.T, path string, got []byte) {
 	t.Helper()
 	if update {

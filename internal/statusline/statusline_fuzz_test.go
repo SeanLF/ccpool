@@ -6,9 +6,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/rb"
 )
 
-// FuzzRender feeds arbitrary JSON, decoded into the payload map via the shared rb.ParseObject, into
-// the full Render + RenderCompact. These are the fail-open hot path (a panic escapes to Claude
-// Code), so no input may panic.
 func FuzzRender(f *testing.F) {
 	f.Setenv("NO_COLOR", "1")
 
@@ -34,7 +31,7 @@ func FuzzRender(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) {
 		data := rb.ParseObject(b)
 		if data == nil {
-			return // not an object -> nothing to render
+			return
 		}
 		_ = Render(data, now)
 		_ = RenderCompact(data, now)

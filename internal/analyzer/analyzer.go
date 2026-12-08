@@ -1,11 +1,3 @@
-// Package analyzer is the retrospective over/under-provisioning review (`ccpool review`): a
-// first-in-class judgement of whether you used the RIGHT model for the work. Effort isn't logged
-// per turn, so it proxies "complexity" from output-token volume + tool-call count (Anthropic's own
-// signal: high effort ~= more output + more tool calls). It scans Claude Code transcripts under
-// ~/.claude/projects/**/*.jsonl over a `days` window, builds a per-model turn/output breakdown, and
-// flags expensive-model turns (opus/fable) doing trivial work (candidates to downshift). Heuristic
-// by nature -- the rendered output discloses the caveats. This is an on-demand command: it does NOT
-// need the fail-open contract of the hot path.
 package analyzer
 
 import (
@@ -27,15 +19,12 @@ import (
 	"github.com/SeanLF/ccpool/internal/rb"
 )
 
-// ModelStat is one model's tally over the window: total turns and total output tokens.
 type ModelStat struct {
 	Model string
 	Turns int
 	Out   int
 }
 
-// Result mirrors the Ruby Analyzer.review return hash: the per-model breakdown (sorted by turns
-// descending) plus the expensive-model triviality stats.
 type Result struct {
 	Days          int
 	ByModel       []ModelStat
@@ -47,38 +36,23 @@ type Result struct {
 	TrivialOutPct float64
 }
 
-// lowOut is the output-token threshold below which (with no tool calls) an expensive turn counts as
-// trivial. Env-overridable (CCPOOL_LOW_OUTPUT, default 500), read fresh so the hermetic test env is
-// honoured; unset OR unparseable -> the default.
 func lowOut() int {
 	return env.Int("CCPOOL_LOW_OUTPUT", 500)
 }
 
-// tokLit is the cheap byte pre-filter: only assistant usage lines carry output_tokens, so a line
-// without it can't contribute. Rejecting on the raw bytes skips both the JSON parse and the per-line
-// string allocation on the vast majority of lines.
 var tokLit = []byte("output_tokens")
 
-// modelTally is one model's running total within a single file, kept in first-seen order so the
-// merge can reconstruct the global first-seen order the turns-desc tie-break depends on.
 type modelTally struct {
 	Model string
 	Turns int
 	Out   int
 }
 
-// fileAgg is one transcript file's contribution: per-model tallies (first-seen order) plus the
-// expensive-model triviality scalars. The scalars merge order-independently; the models must be
-// replayed in file order (see Review's merge) to keep first-seen order deterministic.
 type fileAgg struct {
 	models                                      []modelTally
 	expTurns, expOut, expTrivial, expTrivialOut int
 }
 
-// Review scans the transcript window and returns the per-model + triviality summary. The corpus is
-// GBs, so files fan out across the cores; each yields a private fileAgg and the merge below folds
-// them in file order. Semantics are unchanged from the sequential version (same parse, gates, and
-// arithmetic); the file order + first-seen accumulation reproduce the old output exactly.
 func Review(days int, now int64) Result {
 	cutoff := now - int64(days)*86400
 	threshold := lowOut()
@@ -105,8 +79,6 @@ func Review(days int, now int64) Result {
 		wg.Wait()
 	}
 
-	// Merge in file order: within a file models are already first-seen ordered, so folding files
-	// 0..n-1 reconstructs the exact global first-seen order the sequential scan produced.
 	stats := map[string]*ModelStat{}
 	var order []string
 	for i := range parts {
@@ -136,14 +108,12 @@ func Review(days int, now int64) Result {
 	return res
 }
 
-// scanReviewFile folds one transcript file into agg. mtime-gated to the window (an untouched file
-// can't hold in-window turns), then the same per-line gates the sequential scan applied.
 func scanReviewFile(path string, cutoff int64, threshold int, agg *fileAgg) {
 	info, err := os.Stat(path)
 	if err != nil || info.ModTime().Unix() < cutoff {
 		return
 	}
-	idx := map[string]int{} // model -> its slot in agg.models, to keep first-seen order
+	idx := map[string]int{}
 	forEachLine(path, func(line []byte) {
 		if !bytes.Contains(line, tokLit) {
 			return
@@ -157,7 +127,7 @@ func scanReviewFile(path string, cutoff int64, threshold int, agg *fileAgg) {
 			return
 		}
 		m := asString(msg["model"])
-		// Skip router/synthetic turns: only genuine Claude models count.
+
 		if m == "" || m == "<synthetic>" || !containsFold(m, "claude") {
 			return
 		}
@@ -197,8 +167,6 @@ func scanReviewFile(path string, cutoff int64, threshold int, agg *fileAgg) {
 	})
 }
 
-// sortByTurns orders the tally by turns descending. Ruby's sort_by is unstable, but keeping
-// first-seen order for ties makes the Go output deterministic; conformance fixtures avoid ties.
 func sortByTurns(stats map[string]*ModelStat, order []string) []ModelStat {
 	out := make([]ModelStat, 0, len(order))
 	for _, m := range order {
@@ -208,8 +176,6 @@ func sortByTurns(stats map[string]*ModelStat, order []string) []ModelStat {
 	return out
 }
 
-// RenderCommand builds the exact `ccpool review` output for the given args (args[0] optionally the
-// days count) as a string ending in a newline, mirroring Ruby CCPool.review's `puts` sequence.
 func RenderCommand(args []string, now int64) string {
 	days := 7
 	if len(args) > 0 {
@@ -220,7 +186,6 @@ func RenderCommand(args []string, now int64) string {
 	return render(Review(days, now))
 }
 
-// ReviewCommand prints the review readout to stdout (on-demand command; fail-loud, no recover).
 func ReviewCommand(args []string, now int64) {
 	fmt.Print(RenderCommand(args, now))
 }
@@ -250,10 +215,6 @@ func render(r Result) string {
 	return b.String()
 }
 
-// --- transcript scanning helpers ---
-
-// jsonlFiles returns every *.jsonl under base (recursive), mirroring Dir.glob("base/**/*.jsonl").
-// A missing base or any walk error yields the files found so far; aggregation is order-independent.
 func jsonlFiles(base string) []string {
 	var out []string
 	_ = filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
@@ -268,8 +229,6 @@ func jsonlFiles(base string) []string {
 	return out
 }
 
-// forEachLine invokes fn with each line of the file (newline trimmed). Best-effort: an unreadable
-// file is skipped. Uses a large buffer because transcript lines can be big.
 func forEachLine(path string, fn func([]byte)) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -283,7 +242,6 @@ func forEachLine(path string, fn func([]byte)) {
 	}
 }
 
-// countToolUse counts content entries that are objects with "type":"tool_use" (Ruby's tool count).
 func countToolUse(v any) int {
 	arr, ok := v.([]any)
 	if !ok {
@@ -298,7 +256,6 @@ func countToolUse(v any) int {
 	return n
 }
 
-// parseTS mirrors `Time.parse(ts).to_i rescue 0`: unix seconds of an RFC3339 timestamp, else 0.
 func parseTS(s string) int64 {
 	if s == "" {
 		return 0
@@ -316,8 +273,6 @@ func asString(v any) string {
 
 func containsFold(s, sub string) bool { return strings.Contains(strings.ToLower(s), sub) }
 
-// toI mirrors Ruby #to_i on a JSON value: an integer literal is exact, a float truncates toward
-// zero, a numeric string parses its prefix, everything else is 0.
 func toI(v any) int {
 	switch x := v.(type) {
 	case json.Number:

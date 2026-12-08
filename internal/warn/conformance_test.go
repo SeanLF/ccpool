@@ -13,10 +13,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// warn's emitted text and PostToolUse hook JSON must stay byte-identical to the committed goldens
-// (conformance/golden/, Go-defined). For each fixture we stage the same snapshots + throttle markers
-// and diff the output against its golden.
-
 type warnFixture struct {
 	Name    string                 `json:"name"`
 	Now     json.Number            `json:"now"`
@@ -36,7 +32,7 @@ var warnEnvKeys = []string{
 var markerKeyUnsafe = regexp.MustCompile(`[^\w.-]`)
 
 func TestWarnConformance(t *testing.T) {
-	time.Local = time.UTC // pin Go's zone to the zone the goldens were captured under (scheduled-profile pace)
+	time.Local = time.UTC
 	t.Setenv("TZ", "UTC")
 	root := repoRoot(t)
 	fixtures := loadWarnFixtures(t, filepath.Join(root, "conformance", "warn_fixtures.json"))
@@ -54,7 +50,6 @@ func TestWarnConformance(t *testing.T) {
 				t.Fatalf("bad now: %v", err)
 			}
 
-			// Go side.
 			_, goTmp := stage(t, fx)
 			t.Setenv("TMPDIR", goTmp)
 			goOut := Run(fx.Payload, now)
@@ -64,9 +59,6 @@ func TestWarnConformance(t *testing.T) {
 	}
 }
 
-// stage seeds the fixture's snapshots into an isolated store DB and its pre-seeded markers into a temp
-// TMPDIR, returning the cache dir (also the CCPOOL_HOME) and the TMPDIR. warn reads snapshots from the
-// store now, so this isolates CCPOOL_HOME/CCPOOL_DB rather than writing per-session cache files.
 func stage(t *testing.T, fx warnFixture) (cacheDir, tmpDir string) {
 	t.Helper()
 	cacheDir = t.TempDir()
@@ -79,7 +71,7 @@ func stage(t *testing.T, fx warnFixture) (cacheDir, tmpDir string) {
 func seedSnaps(t *testing.T, dir string, snaps []map[string]any) {
 	t.Helper()
 	dbPath := filepath.Join(dir, "ccpool.db")
-	t.Setenv("CCPOOL_HOME", dir) // isolate every ~/.ccpool-derived path off the dev's real state
+	t.Setenv("CCPOOL_HOME", dir)
 	t.Setenv("CCPOOL_DB", dbPath)
 	if len(snaps) == 0 {
 		return

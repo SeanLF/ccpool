@@ -10,7 +10,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// countHistory reads the row count via a raw connection (the store exposes no counter).
 func countHistory(t testing.TB, dbPath string) int {
 	t.Helper()
 	d, err := sql.Open("sqlite", dbPath)
@@ -25,10 +24,6 @@ func countHistory(t testing.TB, dbPath string) int {
 	return n
 }
 
-// The production write topology is several short-lived ccpool processes (statusline renders, the warm
-// child), each with its OWN store handle, racing to append. WAL + busy_timeout(5000) serialize the
-// writers; every append must land -- zero drops. This is the in-process analogue of the design-doc
-// contention spike, kept as a committed regression guard.
 func TestContendedWritesNoDrops(t *testing.T) {
 	for _, m := range []int{2, 4, 8} {
 		t.Run(fmt.Sprintf("writers=%d", m), func(t *testing.T) {
@@ -36,7 +31,6 @@ func TestContendedWritesNoDrops(t *testing.T) {
 			dbPath := filepath.Join(dir, "ccpool.db")
 			t.Setenv("CCPOOL_DB", dbPath)
 
-			// Create the schema once so the racing writers only contend on INSERTs, not creation.
 			s0, st := store.Open()
 			if st != store.StateOK || s0 == nil {
 				t.Fatalf("seed open = %v", st)
@@ -50,7 +44,7 @@ func TestContendedWritesNoDrops(t *testing.T) {
 				wg.Add(1)
 				go func(w int) {
 					defer wg.Done()
-					s, st := store.Open() // each writer its own handle, like a separate process
+					s, st := store.Open()
 					if st != store.StateOK || s == nil {
 						errs <- fmt.Errorf("writer %d open = %v", w, st)
 						return
@@ -77,8 +71,6 @@ func TestContendedWritesNoDrops(t *testing.T) {
 	}
 }
 
-// BenchmarkContendedAppend measures the per-append cost with a background writer contending for the
-// single WAL write-lock, so a regression in the busy_timeout/serialization path shows up.
 func BenchmarkContendedAppend(b *testing.B) {
 	dir := b.TempDir()
 	b.Setenv("CCPOOL_DB", filepath.Join(dir, "ccpool.db"))

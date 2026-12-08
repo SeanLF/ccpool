@@ -7,9 +7,6 @@ import (
 	"pgregory.net/rapid"
 )
 
-// Runway must be monotonic in burn: burning a bigger share of the pool over the same run (a higher
-// Dpct, i.e. a higher rate) can only SHORTEN the working-hours the budget affords, never lengthen
-// them. A regression that inverted this would tell you to keep going when you should ease off.
 func TestRunwayMonotonicInBurn(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		now := rapid.Int64Range(1_000_000_000, 2_000_000_000).Draw(t, "now")
@@ -19,7 +16,7 @@ func TestRunwayMonotonicInBurn(t *testing.T) {
 		used := rapid.Float64Range(0, 99).Draw(t, "used")
 
 		d1 := rapid.Float64Range(1, 50).Draw(t, "dpct1")
-		d2 := d1 + rapid.Float64Range(0.1, 50).Draw(t, "extra") // strictly higher burn
+		d2 := d1 + rapid.Float64Range(0.1, 50).Draw(t, "extra")
 
 		mk := func(d float64) burn.Projection {
 			return burn.Projection{Dpct: d, FirstT: firstT, LastT: lastT}

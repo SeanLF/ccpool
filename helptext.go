@@ -1,10 +1,5 @@
 package main
 
-// Per-command help, hand-rolled (no cobra -- ccpool stays a near-stdlib `switch os.Args[1]`; see
-// docs/DECISIONS.md). `ccpool <cmd> --help` / `-h` prints the entry; the top-level `usage()` lists them.
-
-// commandHelp maps a command to its detailed help text. Commands not present (version, help, the
-// internal __warm-calib) fall back to the top-level usage.
 var commandHelp = map[string]string{
 	"status": `ccpool status -- weekly pool readout (bare ` + "`ccpool`" + ` runs this).
 
@@ -79,8 +74,6 @@ Deletes snapshot rows older than CCPOOL_CACHE_KEEP_SECS (default 1h). --history 
 history rows older than CCPOOL_HISTORY_KEEP_DAYS (default 30).`,
 }
 
-// wantsHelp reports whether the command's own args request help. It stops at "--" so that a flag
-// meant for a wrapped command (`ccpool run -- foo --help`) is NOT treated as a request for run's help.
 func wantsHelp(args []string) bool {
 	for _, a := range args {
 		if a == "--" {

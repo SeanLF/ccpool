@@ -1,6 +1,3 @@
-// Package clock is the one knob so every wall-clock TIME-OF-DAY in ccpool agrees (rhythm's busiest
-// hour, status's reset time, check's clock line). Durations are unaffected. CCPOOL_CLOCK = 24
-// (default) | 12 | auto; auto best-efforts the macOS preference and falls back to 24.
 package clock
 
 import (
@@ -12,20 +9,17 @@ import (
 	"github.com/SeanLF/ccpool/internal/env"
 )
 
-// Mode resolves the clock to 12 or 24, read fresh from CCPOOL_CLOCK so per-call test env is honoured.
 func Mode() int {
 	switch strings.ToLower(strings.TrimSpace(env.String("CCPOOL_CLOCK", "24"))) {
 	case "12":
 		return 12
 	case "auto":
 		return detect()
-	default: // "24", blank, or garbage: predictable default
+	default:
 		return 24
 	}
 }
 
-// detect reads the macOS AppleICUForce24HourTime preference: "0" => 12h, else 24. Non-mac / absent
-// / error => 24.
 func detect() int {
 	out, err := exec.Command("defaults", "read", "-g", "AppleICUForce24HourTime").Output()
 	if err != nil {
@@ -37,10 +31,8 @@ func detect() int {
 	return 24
 }
 
-// H12 reports whether the resolved mode is 12-hour.
 func H12() bool { return Mode() == 12 }
 
-// Hour renders an hour-of-day int (0..23) as "18:00" (24h) / "6pm" (12h).
 func Hour(h int) string {
 	if !H12() {
 		return fmt.Sprintf("%02d:00", h)
@@ -57,10 +49,9 @@ func Hour(h int) string {
 	}
 }
 
-// Time renders a time as clock-time only, no date: "22:30" (24h) / "10:30pm" (12h).
 func Time(t time.Time) string {
 	if H12() {
-		return t.Format("3:04pm") // Ruby %-I:%M%P
+		return t.Format("3:04pm")
 	}
-	return t.Format("15:04") // Ruby %H:%M
+	return t.Format("15:04")
 }

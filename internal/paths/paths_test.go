@@ -39,7 +39,6 @@ func TestDBHonoursEnv(t *testing.T) {
 	}
 }
 
-// ccpool-owned files default under Home(); each keeps its own first-precedence env override.
 func TestCcpoolOwnedDefaultsUnderHome(t *testing.T) {
 	t.Setenv("CCPOOL_HOME", "/tmp/ccpool-home-z")
 	for _, tc := range []struct {
@@ -61,7 +60,6 @@ func TestCcpoolOwnedDefaultsUnderHome(t *testing.T) {
 		})
 	}
 
-	// WarmMarker has no env override -- it is always under Home (calibration + blocks moved to the DB).
 	if got, want := WarmMarker(), "/tmp/ccpool-home-z/calib.warming"; got != want {
 		t.Fatalf("WarmMarker() = %q, want %q", got, want)
 	}

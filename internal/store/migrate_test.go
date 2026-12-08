@@ -8,8 +8,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// A pre-migration DB (history without ccusage_cost, user_version 0) must gain the column and be marked
-// v1 when opened -- existing on-disk DBs upgrade in place, additively, without losing data.
 func TestMigrationAddsCcusageCostColumn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.db")
 	raw, err := sql.Open("sqlite", path)
@@ -47,7 +45,7 @@ func TestMigrationAddsCcusageCostColumn(t *testing.T) {
 	if !hasCol(t, check, "history", "ccusage_cost") {
 		t.Fatal("ccusage_cost column was not added by migration")
 	}
-	var n int // pre-existing data preserved
+	var n int
 	if err := check.QueryRow("SELECT count(*) FROM history").Scan(&n); err != nil || n != 1 {
 		t.Fatalf("row count = %d (err %v), want 1 preserved", n, err)
 	}

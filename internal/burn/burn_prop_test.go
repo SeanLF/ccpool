@@ -6,10 +6,6 @@ import (
 	"pgregory.net/rapid"
 )
 
-// A weekly projection reports a burn RATE and a time-to-cap. Over any real history both must be
-// non-negative: the envelope makes wk monotonic non-decreasing, and Project only fires on a positive
-// climb over a positive span, so a negative burn (or a negative hours-to-cap when wk <= 100) would
-// mean the reset-boundary or running-max logic broke.
 func TestProjectBurnNonNegative(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		n := rapid.IntRange(2, 40).Draw(t, "n")
@@ -18,7 +14,7 @@ func TestProjectBurnNonNegative(t *testing.T) {
 
 		entries := make([]Entry, n)
 		for i := range n {
-			cur += rapid.Int64Range(1, 7200).Draw(t, "dt") // strictly increasing timestamps
+			cur += rapid.Int64Range(1, 7200).Draw(t, "dt")
 			entries[i] = Entry{
 				"t":        cur,
 				"wk":       rapid.Float64Range(0, 100).Draw(t, "wk"),
@@ -28,12 +24,12 @@ func TestProjectBurnNonNegative(t *testing.T) {
 
 		p, ok := Project(Envelope(entries, "wk", "wk_reset"))
 		if !ok {
-			return // flat / too-short runs legitimately yield no projection
+			return
 		}
 		if p.BurnPerH < 0 {
 			t.Fatalf("negative burn rate %v", p.BurnPerH)
 		}
-		if p.HoursToCap < 0 { // wk drawn <= 100, so remaining headroom is non-negative
+		if p.HoursToCap < 0 {
 			t.Fatalf("negative hours-to-cap %v (last wk=%v)", p.HoursToCap, p.Wk)
 		}
 	})

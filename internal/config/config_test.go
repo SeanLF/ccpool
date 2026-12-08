@@ -24,7 +24,7 @@ func TestLoadLookup(t *testing.T) {
 	cases := map[string]string{
 		"CCPOOL_PACE_PROFILE":      "weekdays",
 		"CCPOOL_PACE_FLOOR":        "0.2",
-		"CCPOOL_PACE_WEIGHTS":      "1,1,0.3", // array joined to CSV
+		"CCPOOL_PACE_WEIGHTS":      "1,1,0.3",
 		"CCPOOL_CLOCK":             "12",
 		"CCPOOL_HISTORY_KEEP_DAYS": "7",
 	}
@@ -38,10 +38,6 @@ func TestLoadLookup(t *testing.T) {
 	}
 }
 
-// TestLoadLookupAllKeys exercises every one of Lookup's 14 env-key cases by name, so a typo in any
-// one case (e.g. a copy-pasted "CCPOOL_DOWNSHIFT_MODEL" for the "_EFFORT" case) fails a test instead
-// of silently falling through to Lookup's default `return "", false` -- which would make the file
-// value invisible to internal/env's file layer without anything erroring.
 func TestLoadLookupAllKeys(t *testing.T) {
 	write(t, `{
 		"pace": {
@@ -95,15 +91,13 @@ func TestLoadLookupAllKeys(t *testing.T) {
 		}
 	}
 
-	// An unknown key must fall through to Lookup's default (not, false) rather than panicking or
-	// matching by accident.
 	if _, ok := c.Lookup("CCPOOL_NOT_A_REAL_KEY"); ok {
 		t.Error("unknown key should not be present")
 	}
 }
 
 func TestEnabledDefaultsTrue(t *testing.T) {
-	write(t, `{"pace":{"profile":"even"}}`) // no "enabled" key
+	write(t, `{"pace":{"profile":"even"}}`)
 	c, _ := Load()
 	if !c.HooksEnabled() {
 		t.Error("absent enabled must default to true")
@@ -116,7 +110,6 @@ func TestEnabledDefaultsTrue(t *testing.T) {
 }
 
 func TestLoadFailOpen(t *testing.T) {
-	// missing file -> empty config, no error surfaced as fatal for the hot path
 	t.Setenv("CCPOOL_CONFIG", filepath.Join(t.TempDir(), "nope.json"))
 	c, err := Load()
 	if err != nil {
@@ -128,7 +121,7 @@ func TestLoadFailOpen(t *testing.T) {
 	if !c.HooksEnabled() {
 		t.Error("empty config must be enabled")
 	}
-	// corrupt file -> empty usable config + a surfaced error (for on-demand loud reporting)
+
 	write(t, `{ not valid json`)
 	c, err = Load()
 	if err == nil {

@@ -12,21 +12,15 @@ import (
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
-// The downshift decision (env overrides + message) must stay byte-identical to the committed goldens
-// (conformance/golden/, Go-defined). `run` itself exec's (replaces the process image, hard to diff),
-// so only this pure decision is conformance-checked: for each fixture we stage the same snapshots (+
-// optional calibration cache / fake ccusage for the estimated tier) and diff "<msg>\n<env-json>".
-
 type dsFixture struct {
 	Name   string            `json:"name"`
 	Now    json.Number       `json:"now"`
 	Env    map[string]string `json:"env"`
-	Calib  string            `json:"calib"`  // calibration cache JSON ("" = none)
-	Blocks string            `json:"blocks"` // ccusage blocks JSON fixture ("" = none)
+	Calib  string            `json:"calib"`
+	Blocks string            `json:"blocks"`
 	Snaps  []map[string]any  `json:"snaps"`
 }
 
-// Knobs read fresh by the Ruby constants at load; reset between fixtures so one doesn't leak forward.
 var dsEnvKeys = []string{
 	"CCPOOL_DOWNSHIFT", "CCPOOL_PACE_MARGIN", "CCPOOL_COAST_SECS", "CCPOOL_5H_CAP",
 	"CCPOOL_DOWNSHIFT_MODEL", "CCPOOL_DOWNSHIFT_EFFORT", "CCPOOL_STALE_SECS", "CCPOOL_CALIB_TTL",
@@ -34,7 +28,7 @@ var dsEnvKeys = []string{
 }
 
 func TestDownshiftConformance(t *testing.T) {
-	time.Local = time.UTC // pin Go's zone to the zone the goldens were captured under (scheduled-profile pace)
+	time.Local = time.UTC
 	t.Setenv("TZ", "UTC")
 	root := repoRoot(t)
 	fakeCmd := "sh " + filepath.Join(root, "conformance", "fake-ccusage.sh")
@@ -53,8 +47,6 @@ func TestDownshiftConformance(t *testing.T) {
 				t.Fatalf("bad now: %v", err)
 			}
 
-			// Shared inputs. Snapshots + the calibration cache live in the store DB now; isolate
-			// CCPOOL_HOME/CCPOOL_DB so the downshift reads the fixture's data, never the dev's ~/.ccpool.
 			dir := t.TempDir()
 			dbPath := filepath.Join(dir, "ccpool.db")
 			t.Setenv("CCPOOL_HOME", dir)
@@ -68,7 +60,6 @@ func TestDownshiftConformance(t *testing.T) {
 			blocksFixture := filepath.Join(dir, "blocks.json")
 			mustWrite(t, blocksFixture, fx.Blocks)
 
-			// History is an empty store (no rows) so the calib compute never spawns anything.
 			t.Setenv("CCPOOL_CCUSAGE_CMD", fakeCmd)
 			t.Setenv("CCUSAGE_FIXTURE", blocksFixture)
 			env, msg := DownshiftEnv(now)
@@ -79,8 +70,6 @@ func TestDownshiftConformance(t *testing.T) {
 	}
 }
 
-// formatDS renders the diffable pair: the message, then the env as key-sorted JSON. Go's json.Marshal
-// sorts map keys; Ruby's oracle does env.sort.to_h -> the same order.
 func formatDS(t *testing.T, env map[string]string, msg string) string {
 	t.Helper()
 	b, err := json.Marshal(env)

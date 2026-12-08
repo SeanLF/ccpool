@@ -5,7 +5,7 @@ import "testing"
 func TestMergeFillsMissingOnly(t *testing.T) {
 	weekdays := "weekdays"
 	even := "even"
-	base := &Config{Pace: &Pace{Profile: &weekdays}} // user already set profile
+	base := &Config{Pace: &Pace{Profile: &weekdays}}
 	add := &Config{Pace: &Pace{Profile: &even}, Clock: new("24")}
 	out := Merge(base, add)
 	if *out.Pace.Profile != "weekdays" {

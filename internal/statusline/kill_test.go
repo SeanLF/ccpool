@@ -21,7 +21,6 @@ func TestKillSwitchNoOps(t *testing.T) {
 	os.Stdin = r
 	defer func() { os.Stdin = old }()
 
-	// Capture stdout
 	oldOut := os.Stdout
 	or, ow, _ := os.Pipe()
 	os.Stdout = ow
