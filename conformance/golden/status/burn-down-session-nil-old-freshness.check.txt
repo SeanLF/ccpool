@@ -4,7 +4,7 @@ data     0h 5m old
 
 SESSION  (no live 5h window across sessions -- all snapshots predate the last reset)
 WEEKLY   20% used  ·  resets in 1d 0h  (7d window)
-         86% of week elapsed -> 66pts UNDER even-burn pace -- expected unless you run 24/7 (idle/sleep counts as elapsed)
-         pace guide: ~80%/day spends the rest evenly to reset (not a hard cap)
+         86% of week elapsed, 66 points under even-burn pace
+         even spend: ~80%/day to reset
 
-VERDICT  BURN DOWN -- 80% unspent, reset in 1d 0h; at your ~1/7/day pace ~66% would go UNSPENT and reset to zero (you can't bank it). If you have valuable but deferrable work -- deep passes, parallel fan-outs, research, an overnight loop -- spend it now: go bigger/parallel. Not busywork, but don't waste the headroom.
+VERDICT  BURN DOWN -- 80% weekly left, resets in 1d 0h; ~66% goes unspent at this pace. Spend it on deferrable work.

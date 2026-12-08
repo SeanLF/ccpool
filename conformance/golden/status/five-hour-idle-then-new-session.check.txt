@@ -4,7 +4,7 @@ data     fresh (10s ago)
 
 SESSION  (no live 5h window across sessions -- all snapshots predate the last reset)
 WEEKLY   40% used  ·  resets in 3d 11h  (7d window)
-         50% of week elapsed -> 10pts UNDER even-burn pace -- expected unless you run 24/7 (idle/sleep counts as elapsed)
-         pace guide: ~17%/day spends the rest evenly to reset (not a hard cap)
+         50% of week elapsed, 10 points under even-burn pace
+         even spend: ~17%/day to reset
 
-VERDICT  KEEP GOING -- 60% weekly headroom, session unknown (no live window). Spend the budget you were asked to spend.
+VERDICT  KEEP GOING -- 60% weekly left, session unknown.
