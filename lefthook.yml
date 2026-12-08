@@ -1,5 +1,5 @@
 # The commit hook filters: format and vet what is staged, and test the staged packages plus every
-# package that imports them (tests included). Everything else runs once per tree at the merge gate
+# package that reaches them, through its tests too. Everything else runs once per tree at the merge gate
 # (make check, from user config). main moves only through wt merge.
 pre-commit:
   commands:
@@ -16,9 +16,11 @@ pre-commit:
     vet-test:
       glob: "*.go"
       run: |
+        set -eu
         dirs=$(for f in {staged_files}; do echo "./$(dirname "$f")"; done | sort -u)
-        staged=$(go list $dirs)
-        pkgs=$(go list -f '{{.ImportPath}}{{range .Deps}} {{.}}{{end}}{{range .TestImports}} {{.}}{{end}}{{range .XTestImports}} {{.}}{{end}}' ./... |
-          awk -v want="$staged" 'BEGIN { n = split(want, w, " "); for (i = 1; i <= n; i++) s[w[i]] = 1 }
-            { for (i = 1; i <= NF; i++) if ($i in s) { print $1; break } }')
+        STAGED=$(go list $dirs) && export STAGED
+        list=$(go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./...)
+        pkgs=$(printf '%s\n' "$list" | awk 'BEGIN { n = split(ENVIRON["STAGED"], w, /[ \n]+/); for (i = 1; i <= n; i++) s[w[i]] = 1 }
+          { for (i = 1; i <= NF; i++) if ($i in s) { p = $1; sub(/(_test|\.test)$/, "", p); print p; break } }' | sort -u)
+        [ -n "$pkgs" ] || { echo "vet-test: no packages resolved for: $STAGED"; exit 1; }
         go vet $pkgs && go test $pkgs
