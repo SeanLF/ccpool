@@ -24,6 +24,8 @@ jobs:
         with:
           go-version-file: go.mod # single source of truth for the Go version
           check-latest: true
+      # make check validates the mistakes ledger with uvx.
+      - uses: astral-sh/setup-uv@v10
       # One definition: CI runs the same `make check` the merge gate runs, so the two can't drift.
       # Step-by-step copies here already drifted once (an inline `gofumpt -l .` passed a file that
       # failed to parse). CI repeats the gate; it blocks nobody.

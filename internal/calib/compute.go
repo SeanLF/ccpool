@@ -281,8 +281,9 @@ func ccusageRaw(s *store.Store, now int64) string {
 	if raw, at, ok := blocksCache(s); ok && now-int64(at) < blocksTTL {
 		return raw // fresh cache hit
 	}
-	cmd := exec.Command("sh", "-c", ccusageCmd()+" blocks --json 2>/dev/null") //nolint:gosec // user-owned command string, mirrors Ruby backtick
-	outBytes, _ := cmd.Output()                                                // npx failure -> empty output -> caller fails open
+	// sh -c on purpose: CCPOOL_CCUSAGE_CMD is the user's own command string, as the Ruby backtick was.
+	cmd := exec.Command("sh", "-c", ccusageCmd()+" blocks --json 2>/dev/null")
+	outBytes, _ := cmd.Output() // npx failure -> empty output -> caller fails open
 	raw := string(outBytes)
 	if s != nil && strings.TrimSpace(raw) != "" {
 		if b, err := json.Marshal(map[string]any{"raw": raw, "at": now}); err == nil {
