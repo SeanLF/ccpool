@@ -4,8 +4,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/SeanLF/ccpool/internal/env"
 )
 
 type Config struct {
@@ -13,10 +11,11 @@ type Config struct {
 	H0, H1      int
 	DayWeights  []float64
 	HourWeights []float64
+	Floor       float64
 }
 
-func Load() Config {
-	name := strings.ToLower(env.String("CCPOOL_PACE_PROFILE", "even"))
+func Parse(name, workDays, wakeHours, dayWeights, hourWeights string, floor float64) Config {
+	name = strings.ToLower(name)
 
 	dayDefault := allDays()
 	if name == "weekdays" || name == "workhours" {
@@ -27,19 +26,15 @@ func Load() Config {
 		hourDefault = [2]int{9, 17}
 	}
 
-	days := intSet(env.String("CCPOOL_WORK_DAYS", ""), dayDefault)
-	h0, h1 := hours(env.String("CCPOOL_WAKE_HOURS", ""), hourDefault)
+	days := intSet(workDays, dayDefault)
+	h0, h1 := hours(wakeHours, hourDefault)
 
 	var dayW, hourW []float64
 	if name == "custom" {
-		dayW = weights(env.String("CCPOOL_PACE_WEIGHTS", ""), 7)
-		hourW = weights(env.String("CCPOOL_PACE_HOUR_WEIGHTS", ""), 24)
+		dayW = weights(dayWeights, 7)
+		hourW = weights(hourWeights, 24)
 	}
-	return Config{Days: days, H0: h0, H1: h1, DayWeights: dayW, HourWeights: hourW}
-}
-
-func floorValue() float64 {
-	return env.Float("CCPOOL_PACE_FLOOR", 0.15)
+	return Config{Days: days, H0: h0, H1: h1, DayWeights: dayW, HourWeights: hourW, Floor: floor}
 }
 
 func (c Config) Uniform() bool {
@@ -66,7 +61,7 @@ func (c Config) weight(wday, hour int) float64 {
 	if c.Days[wday] && hour >= c.H0 && hour < c.H1 {
 		return 1.0
 	}
-	return floorValue()
+	return c.Floor
 }
 
 func (c Config) weightAt(epoch int64) float64 {

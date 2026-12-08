@@ -7,7 +7,6 @@ import (
 	"github.com/SeanLF/ccpool/internal/calib"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
-	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/report"
 	"github.com/SeanLF/ccpool/internal/runway"
@@ -47,7 +46,7 @@ func Status(now int64) []string {
 	lines := []string{
 		"Weekly pool  ·  " + strconv.Itoa(rb.RoundToInt(used)) + "% used" + dollars +
 			"  ·  resets " + report.At(wk.Reset) + " (" + fmtx.Dur(wk.Reset-now) + ")" + wk.Stamp(),
-		"Pace         ·  " + report.PacePhrase(pool.GetPace(profile.Load(), used, wk.Reset, now)),
+		"Pace         ·  " + report.PacePhrase(pool.GetPace(settings.Profile(), used, wk.Reset, now)),
 	}
 
 	var pr burn.Projection
@@ -68,7 +67,7 @@ func Status(now int64) []string {
 		}
 		lines = append(lines, "Burn         ·  ~"+rb.Fmt1(pr.BurnPerH)+"%/h -> hits cap in ~"+rb.Fmt1(dcap)+"d; "+verdict)
 
-		if r, ok := runway.Estimate(used, wk.Reset, pr, hasPr, now); ok {
+		if r, ok := runway.Estimate(settings.Runway(), settings.Profile(), used, wk.Reset, pr, hasPr, now); ok {
 			lines = append(lines, "Runway       ·  "+runway.Phrase(r, wk.Reset-now))
 		}
 	}
