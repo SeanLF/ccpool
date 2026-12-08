@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"slices"
 	"time"
 
@@ -97,7 +98,11 @@ func dispatch(args []string) int {
 	case "prune":
 		return prune(args[1:], now)
 	case "version", "--version", "-v":
-		fmt.Printf("ccpool %s (%s, built %s)\n", version, commit, date)
+		c, d := commit, date
+		if bi, ok := debug.ReadBuildInfo(); ok {
+			c, d = vcsStamp(bi.Settings, c, d)
+		}
+		fmt.Printf("ccpool %s (%s, built %s)\n", version, c, d)
 		return 0
 	case "help", "--help", "-h":
 		usage(os.Stdout)
@@ -194,4 +199,28 @@ Pace knobs:  CCPOOL_PACE_PROFILE=even|weekdays|workhours|custom · CCPOOL_WORK_D
              CCPOOL_WAKE_HOURS=9-17 · CCPOOL_CLOCK=24|12|auto
 Full reference + env vars: see the README.
 `)
+}
+
+func vcsStamp(settings []debug.BuildSetting, commit, date string) (string, string) {
+	if commit != "none" {
+		return commit, date
+	}
+	vcs := map[string]string{}
+	for _, s := range settings {
+		vcs[s.Key] = s.Value
+	}
+	rev := vcs["vcs.revision"]
+	if rev == "" {
+		return commit, date
+	}
+	if len(rev) > 12 {
+		rev = rev[:12]
+	}
+	if vcs["vcs.modified"] == "true" {
+		rev += "+dirty"
+	}
+	if t := vcs["vcs.time"]; t != "" {
+		date = t
+	}
+	return rev, date
 }
