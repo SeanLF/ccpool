@@ -4,10 +4,11 @@ Output demo/_check.gif
 
 Set Shell "bash"
 Set FontSize 16
-Set Width 1500
+Set Width 1900
 Set Height 460
 Set Padding 24
 Set Theme "Catppuccin Mocha"
+Set WaitTimeout 30s
 
 Hide
 Type "source demo/setup.sh && clear" Enter
@@ -17,5 +18,6 @@ Show
 Type "# time + budget + a keep-going/stop verdict, for long or autonomous loops:" Enter
 Sleep 700ms
 Type "ccpool check" Enter
-Sleep 3500ms
+Wait
+Sleep 500ms
 Screenshot demo/check.png

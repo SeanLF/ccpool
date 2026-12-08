@@ -8,6 +8,7 @@ Set Width 1500
 Set Height 560
 Set Padding 24
 Set Theme "Catppuccin Mocha"
+Set WaitTimeout 30s
 
 Hide
 Type "source demo/setup.sh && clear" Enter
@@ -17,4 +18,5 @@ Show
 Type "# one command wires ccpool into Claude Code -- dry-run by default:" Enter
 Sleep 900ms
 Type "ccpool init" Enter
-Sleep 4500ms
+Wait
+Sleep 3500ms
