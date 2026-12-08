@@ -15,17 +15,26 @@ on:
 permissions:
   contents: read # least privilege
 
+# A newer push to the same ref makes the older run moot; scheduled runs never share a ref with one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod # single source of truth for the Go version
           check-latest: true
-      # make check validates the mistakes ledger with uvx.
+      # make check runs uvx tools (ast-grep, check-jsonschema) pinned in the Makefile, so the
+      # Makefile keys uv's cache; the default glob looks for Python lockfiles this repo lacks.
       - uses: astral-sh/setup-uv@v10
+        with:
+          cache-dependency-glob: Makefile
       # One definition: CI runs the same `make check` the merge gate runs, so the two can't drift.
       # Step-by-step copies here already drifted once (an inline `gofumpt -l .` passed a file that
       # failed to parse). CI repeats the gate; it blocks nobody.
