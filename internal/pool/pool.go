@@ -4,6 +4,8 @@
 package pool
 
 import (
+	"math"
+
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
@@ -167,4 +169,18 @@ func digNum(m map[string]any, keys ...string) map[string]any {
 		cur = next
 	}
 	return cur
+}
+
+// Forfeit is the unspent-at-reset headroom: at the even ~1/7-per-day pace, how much of the weekly
+// pool left would still be on the table when the week resets. Shared so check and the statusline
+// apply one rule.
+func Forfeit(wk Window, now int64) float64 {
+	wkLeft := rb.RoundToInt(math.Max(100.0-wk.Used, 0))
+	daysToReset := math.Max(float64(wk.Reset-now)/86400.0, 0)
+	return float64(wkLeft) - daysToReset*(100.0/7.0)
+}
+
+// BurnDown fires when a meaningful chunk would go unspent -> nudge to spend it.
+func BurnDown(wk Window, now int64) bool {
+	return Forfeit(wk, now) >= env.Float("CCPOOL_CHECK_BURNDOWN_FORFEIT", 15)
 }
