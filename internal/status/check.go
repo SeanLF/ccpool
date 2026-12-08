@@ -340,8 +340,8 @@ func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool
 	case wkOK && wk.Used >= weeklyLow:
 		return "WIND DOWN -- weekly pool is nearly spent (" + strconv.Itoa(wkLeft) + "% left). Land what's in flight, commit, and stop for the " +
 			"week. Write no docs or handover notes."
-	case wkOK && wk.Used < weeklyLow && burnDown(wk, wkLeft, now):
-		lost := rb.RoundToInt(forfeit(wk, wkLeft, now))
+	case wkOK && wk.Used < weeklyLow && pool.BurnDown(wk, now):
+		lost := rb.RoundToInt(pool.Forfeit(wk, now))
 		return "BURN DOWN -- " + strconv.Itoa(wkLeft) + "% unspent, reset in " + fmtx.Dur(wk.Reset-now) + "; at your ~1/7/day pace ~" + strconv.Itoa(lost) + "% " +
 			"would go UNSPENT and reset to zero (you can't bank it). If you have valuable but deferrable work -- deep " +
 			"passes, parallel fan-outs, research, an overnight loop -- spend it now: go bigger/parallel. Not busywork, " +
@@ -372,18 +372,6 @@ func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool
 		}
 		return "KEEP GOING -- " + wkp + sesp + ". Spend the budget you were asked to spend."
 	}
-}
-
-// forfeit is the unspent-at-reset headroom: at the even ~1/7-per-day pace, how much of wk_left would
-// still be on the table when the week resets.
-func forfeit(wk pool.Window, wkLeft int, now int64) float64 {
-	daysToReset := math.Max(float64(wk.Reset-now)/86400.0, 0)
-	return float64(wkLeft) - daysToReset*(100.0/7.0)
-}
-
-// burnDown fires when a meaningful chunk would go unspent -> nudge to spend it.
-func burnDown(wk pool.Window, wkLeft int, now int64) bool {
-	return forfeit(wk, wkLeft, now) >= env.Float("CCPOOL_CHECK_BURNDOWN_FORFEIT", 15)
 }
 
 func clampF(v, lo, hi float64) float64 {
