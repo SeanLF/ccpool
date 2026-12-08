@@ -28,6 +28,10 @@ func WarmMarker() string {
 	return filepath.Join(Home(), "calib.warming")
 }
 
+func PixelMarker() string {
+	return filepath.Join(Home(), "pixbar.sent")
+}
+
 func StatuslineLog() string {
 	return resolve("CCPOOL_STATUSLINE_LOG", filepath.Join(Home(), "statusline.log"))
 }

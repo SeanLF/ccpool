@@ -3,6 +3,8 @@ package statusline
 import (
 	"bytes"
 	"image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -22,10 +24,15 @@ func TestPixelsOK(t *testing.T) {
 		{"rex inside zellij", map[string]string{"TERM_PROGRAM": "rex", "ZELLIJ": "0"}, false},
 		{"rex inside screen", map[string]string{"TERM_PROGRAM": "rex", "STY": "1.pts"}, false},
 		{"switched off", map[string]string{"TERM_PROGRAM": "rex", "CCPOOL_PIXELS": "0"}, false},
+		{"rex inside neovim", map[string]string{"TERM_PROGRAM": "rex", "NVIM": "/tmp/nvim.sock"}, false},
+		{"rex inside vim", map[string]string{"TERM_PROGRAM": "rex", "VIM_TERMINAL": "900"}, false},
+		{"rex inside emacs", map[string]string{"TERM_PROGRAM": "rex", "INSIDE_EMACS": "29.1,vterm"}, false},
+		{"rex inside dvtm", map[string]string{"TERM_PROGRAM": "rex", "DVTM": "0.15"}, false},
+		{"custom bar colour keeps text", map[string]string{"TERM_PROGRAM": "rex", "CCPOOL_BAR_COLOR": "\x1b[32m"}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			for _, k := range []string{"TERM_PROGRAM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "CCPOOL_PIXELS"} {
+			for _, k := range []string{"TERM_PROGRAM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM", "CCPOOL_PIXELS", "CCPOOL_BAR_COLOR"} {
 				t.Setenv(k, c.env[k])
 			}
 			if got := pixelsOK(); got != c.want {
@@ -73,7 +80,10 @@ func TestDrawBarUnderPaceHasNoRed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	img, _ := png.Decode(bytes.NewReader(raw))
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for y := range pixH {
 		for x := range pixW {
 			r, g, _, a := img.At(x, y).RGBA()
@@ -92,7 +102,7 @@ func TestKittyUploadChunks(t *testing.T) {
 	if n := strings.Count(msg, "\x1b_G"); n != 2 {
 		t.Errorf("chunks = %d, want 2", n)
 	}
-	if !strings.Contains(msg, "\x1b_Gm=0;") || !strings.HasSuffix(msg, "\x1b\\") {
+	if !strings.Contains(msg, "\x1b_Gq=2,m=0;") || !strings.HasSuffix(msg, "\x1b\\") {
 		t.Errorf("last chunk not closed: %q", msg[len(msg)-20:])
 	}
 }
@@ -110,7 +120,7 @@ func TestPlaceholdersSpanSevenCells(t *testing.T) {
 func TestPixelBarFallsBackToTextWithoutColour(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	pal := loadPalette()
-	if got, want := pixelBar(0.5, 0.5, 0, pal), dayBar(0.5, 0.5, 0, pal); got != want {
+	if got, want := pixelBarAt(1_800_000_000)(0.5, 0.5, 0, pal), dayBar(0.5, 0.5, 0, pal); got != want {
 		t.Errorf("pixelBar without colour = %q, want the text bar %q", got, want)
 	}
 }
@@ -118,5 +128,61 @@ func TestPixelBarFallsBackToTextWithoutColour(t *testing.T) {
 func TestUploadFailsOnMissingTTY(t *testing.T) {
 	if err := upload("/nonexistent/tty", []byte("x")); err == nil {
 		t.Error("upload to a missing tty succeeded")
+	}
+}
+
+func TestPixelBarUploadsOnlyWhenChangedOrStale(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "")
+	t.Setenv("CCPOOL_COLOR", "")
+	t.Setenv("CCPOOL_BAR_COLOR", "")
+	t.Setenv("CCPOOL_HOME", t.TempDir())
+	tty := filepath.Join(t.TempDir(), "tty")
+	if err := os.WriteFile(tty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	prev := ttyLookup
+	ttyLookup = func() string { return tty }
+	t.Cleanup(func() { ttyLookup = prev })
+	pal := loadPalette()
+	uploaded := func() bool {
+		raw, _ := os.ReadFile(tty)
+		_ = os.WriteFile(tty, nil, 0o600)
+		return strings.Contains(string(raw), "a=T,")
+	}
+	const now = int64(1_800_000_000)
+	steps := []struct {
+		name string
+		at   int64
+		used float64
+		want bool
+	}{
+		{"first render uploads", now, 0.5, true},
+		{"same image soon after: no upload", now + 1, 0.5, false},
+		{"changed image uploads", now + 2, 0.6, true},
+		{"same image a minute later re-uploads", now + 2 + pixRefresh, 0.6, true},
+	}
+	for _, s := range steps {
+		if got := pixelBarAt(s.at)(s.used, 0.5, 0, pal); got != placeholders() {
+			t.Fatalf("%s: got %q, want placeholders", s.name, got)
+		}
+		if got := uploaded(); got != s.want {
+			t.Errorf("%s: uploaded = %v, want %v", s.name, got, s.want)
+		}
+	}
+}
+
+func TestPixelBarFallsBackWhenUploadFails(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "")
+	t.Setenv("CCPOOL_COLOR", "")
+	t.Setenv("CCPOOL_BAR_COLOR", "")
+	t.Setenv("CCPOOL_HOME", t.TempDir())
+	prev := ttyLookup
+	ttyLookup = func() string { return "/nonexistent/tty" }
+	t.Cleanup(func() { ttyLookup = prev })
+	pal := loadPalette()
+	if got, want := pixelBarAt(1_800_000_000)(0.5, 0.5, 0, pal), dayBar(0.5, 0.5, 0, pal); got != want {
+		t.Errorf("got %q, want the text bar %q", got, want)
 	}
 }
