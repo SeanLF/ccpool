@@ -19,6 +19,10 @@ func Stale() int64 {
 	return env.Int64("CCPOOL_STALE_SECS", 120)
 }
 
+func HistoryMinInterval() int {
+	return env.Int("CCPOOL_HISTORY_MIN_INTERVAL", 60)
+}
+
 func Profile() profile.Config {
 	return profile.Parse(
 		env.String("CCPOOL_PACE_PROFILE", "even"),

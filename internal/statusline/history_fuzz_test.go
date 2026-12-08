@@ -1,4 +1,4 @@
-package history
+package statusline
 
 import (
 	"os"
@@ -41,7 +41,7 @@ func FuzzSeed(f *testing.F) {
 		}
 		defer s.Close()
 		appendRow := func(m map[string]any, now int64) {
-			if row, ok := Prepare(s, m, now); ok {
+			if row, ok := prepareHistory(s, m, now); ok {
 				_ = s.AppendHistory(row)
 			}
 		}

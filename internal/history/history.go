@@ -1,35 +1,39 @@
 package history
 
-import (
-	"github.com/SeanLF/ccpool/internal/calib"
-	"github.com/SeanLF/ccpool/internal/env"
-	"github.com/SeanLF/ccpool/internal/rb"
-	"github.com/SeanLF/ccpool/internal/store"
-)
-
-const minIntervalDefault = 60
+import "github.com/SeanLF/ccpool/internal/rb"
 
 const maxResetAhead = 30 * 86400
 
-func Prepare(s *store.Store, payload map[string]any, now int64) (store.HistoryRow, bool) {
+type Row struct {
+	T           int64
+	Wk          float64
+	WkReset     *int64
+	Ses         *float64
+	SesReset    *int64
+	Cost        *float64
+	Session     *string
+	CcusageCost *float64
+}
+
+func Build(payload map[string]any, now int64) (Row, bool) {
 	rl, ok := payload["rate_limits"].(map[string]any)
 	if !ok {
-		return store.HistoryRow{}, false
+		return Row{}, false
 	}
 	sd, ok := rl["seven_day"].(map[string]any)
 	if !ok {
-		return store.HistoryRow{}, false
+		return Row{}, false
 	}
 	wk, ok := rb.Num(sd["used_percentage"])
 	if !ok {
-		return store.HistoryRow{}, false
+		return Row{}, false
 	}
 	wk, ok = sanePct(wk)
 	if !ok {
-		return store.HistoryRow{}, false
+		return Row{}, false
 	}
 
-	r := store.HistoryRow{
+	r := Row{
 		T:       now,
 		Wk:      wk,
 		WkReset: intPtr(sd["resets_at"]),
@@ -41,25 +45,16 @@ func Prepare(s *store.Store, payload map[string]any, now int64) (store.HistoryRo
 		r.SesReset = intPtr(fh["resets_at"])
 	}
 
-	if cc, ok := calib.CachedCumulativeCost(s); ok {
-		r.CcusageCost = &cc
-	}
-
 	if r.WkReset != nil && *r.WkReset > now+maxResetAhead {
 		r.WkReset = nil
 	}
 	if r.SesReset != nil && *r.SesReset > now+maxResetAhead {
 		r.SesReset = nil
 	}
-
-	last, lst := s.LastSessionRow(r.Session)
-	if lst != store.StateOK {
-		return r, false
-	}
-	return r, !skip(last, r, now)
+	return r, true
 }
 
-func skip(last *store.HistoryRow, r store.HistoryRow, now int64) bool {
+func Skip(last *Row, r Row, now int64, minInterval int) bool {
 	if last == nil {
 		return false
 	}
@@ -69,7 +64,7 @@ func skip(last *store.HistoryRow, r store.HistoryRow, now int64) bool {
 	if float64PtrEq(last.Ses, r.Ses) {
 		return true
 	}
-	return now-last.T < int64(minInterval())
+	return now-last.T < int64(minInterval)
 }
 
 func intPtr(v any) *int64 {
@@ -118,10 +113,6 @@ func costPtr(payload map[string]any) *float64 {
 		return nil
 	}
 	return floatPtr(c["total_cost_usd"])
-}
-
-func minInterval() int {
-	return env.Int("CCPOOL_HISTORY_MIN_INTERVAL", minIntervalDefault)
 }
 
 func int64PtrEq(a, b *int64) bool {

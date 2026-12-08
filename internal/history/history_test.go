@@ -1,278 +1,76 @@
 package history
 
 import (
-	"database/sql"
-	"encoding/json"
-	"fmt"
-	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/SeanLF/ccpool/internal/rb"
-	"github.com/SeanLF/ccpool/internal/store"
 )
 
-const (
-	testNow   = int64(1_720_000_000)
-	testReset = testNow + 3*86400
-)
+const now = int64(1_720_000_000)
 
-func seedDB(t *testing.T) string {
-	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), "ccpool.db")
-	t.Setenv("CCPOOL_DB", dbPath)
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("seed store: %v", st)
-	}
-	_ = s.Close()
-	return dbPath
-}
+func ptr[T any](v T) *T { return &v }
 
-func countHistory(t *testing.T, dbPath string) int {
-	t.Helper()
-	d, err := sql.Open("sqlite", dbPath)
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-	defer d.Close()
-	var n int
-	if err := d.QueryRow(`SELECT count(*) FROM history`).Scan(&n); err != nil {
-		t.Fatalf("count: %v", err)
-	}
-	return n
-}
-
-func payload(t *testing.T, wk string, wkReset int64, ses string, sesReset int64, sess string) map[string]any {
-	t.Helper()
-	sd := fmt.Sprintf(`"seven_day":{"used_percentage":%s,"resets_at":%d}`, wk, wkReset)
-	rl := sd
-	if ses != "" {
-		rl += fmt.Sprintf(`,"five_hour":{"used_percentage":%s,"resets_at":%d}`, ses, sesReset)
-	}
-	j := fmt.Sprintf(`{"rate_limits":{%s}`, rl)
-	if sess != "" {
-		j += fmt.Sprintf(`,"session_id":"%s"`, sess)
-	}
-	j += `}`
-	m := rb.ParseObject([]byte(j))
-	if m == nil {
-		t.Fatalf("bad test payload: %s", j)
-	}
-	return m
-}
-
-func mustSeed(t *testing.T, p map[string]any, now int64) {
-	t.Helper()
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("open = %v", st)
-	}
-	defer s.Close()
-	if row, appendIt := Prepare(s, p, now); appendIt {
-		if err := s.AppendHistory(row); err != nil {
-			t.Fatalf("append: %v", err)
+func TestBuildInvalid(t *testing.T) {
+	for name, j := range map[string]string{
+		"no rate_limits": `{}`,
+		"no seven_day":   `{"rate_limits":{"five_hour":{"used_percentage":3}}}`,
+		"no pct":         `{"rate_limits":{"seven_day":{}}}`,
+		"string pct":     `{"rate_limits":{"seven_day":{"used_percentage":"x"}}}`,
+		"negative":       `{"rate_limits":{"seven_day":{"used_percentage":-1}}}`,
+		"epoch leak":     `{"rate_limits":{"seven_day":{"used_percentage":1783720704}}}`,
+	} {
+		if _, ok := Build(rb.ParseObject([]byte(j)), now); ok {
+			t.Errorf("%s: ok, want false", name)
 		}
 	}
 }
 
-func TestSeedFreshAppend(t *testing.T) {
-	db := seedDB(t)
-	mustSeed(t, payload(t, "45", testReset, "", 0, "s1"), testNow)
-	if n := countHistory(t, db); n != 1 {
-		t.Fatalf("fresh append: %d rows, want 1", n)
-	}
-}
-
-func TestSeedNoSevenDayNoop(t *testing.T) {
-	db := seedDB(t)
-	m := rb.ParseObject([]byte(`{"rate_limits":{"five_hour":{"used_percentage":30,"resets_at":1720003600}}}`))
-	mustSeed(t, m, testNow)
-	if n := countHistory(t, db); n != 0 {
-		t.Fatalf("no seven_day should no-op: %d rows, want 0", n)
-	}
-}
-
-func TestSeedSameStateSkips(t *testing.T) {
-	db := seedDB(t)
-	p := payload(t, "45", testReset, "30", testNow+3600, "s1")
-	mustSeed(t, p, testNow)
-	mustSeed(t, p, testNow+1)
-	if n := countHistory(t, db); n != 1 {
-		t.Fatalf("same-state skip: %d rows, want 1", n)
-	}
-}
-
-func TestSeedWkMovedAppends(t *testing.T) {
-	db := seedDB(t)
-	mustSeed(t, payload(t, "45", testReset, "", 0, "s1"), testNow)
-	mustSeed(t, payload(t, "46", testReset, "", 0, "s1"), testNow+1)
-	if n := countHistory(t, db); n != 2 {
-		t.Fatalf("wk moved: %d rows, want 2", n)
-	}
-}
-
-func TestSeedSesThrottledWithinInterval(t *testing.T) {
-	db := seedDB(t)
-	mustSeed(t, payload(t, "45", testReset, "10", testNow+3600, "s1"), testNow)
-	mustSeed(t, payload(t, "45", testReset, "12", testNow+3600, "s1"), testNow+30)
-	if n := countHistory(t, db); n != 1 {
-		t.Fatalf("ses throttle: %d rows, want 1", n)
-	}
-}
-
-func TestSeedSesAppendsPastInterval(t *testing.T) {
-	db := seedDB(t)
-	mustSeed(t, payload(t, "45", testReset, "10", testNow+3600, "s1"), testNow)
-	mustSeed(t, payload(t, "45", testReset, "12", testNow+3600, "s1"), testNow+120)
-	if n := countHistory(t, db); n != 2 {
-		t.Fatalf("ses append past interval: %d rows, want 2", n)
-	}
-}
-
-func TestSeedPerSessionDedup(t *testing.T) {
-	db := seedDB(t)
-	mustSeed(t, payload(t, "45", testReset, "", 0, "A"), testNow)
-	mustSeed(t, payload(t, "50", testReset, "", 0, "B"), testNow+1)
-	mustSeed(t, payload(t, "45", testReset, "", 0, "A"), testNow+2)
-	if n := countHistory(t, db); n != 2 {
-		t.Fatalf("per-session dedup: %d rows, want 2", n)
-	}
-}
-
-func TestSeedGuardPreventsEnvelopeCollapse(t *testing.T) {
-	seedDB(t)
-	mustSeed(t, payload(t, "25", testReset, "", 0, "s1"), testNow)
-	mustSeed(t, payload(t, "40", testReset, "", 0, "s1"), testNow+60)
-
-	mustSeed(t, payload(t, "99", testNow+400*86400, "", 0, "s1"), testNow+120)
-
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("Open = %v", st)
-	}
-	defer s.Close()
-	rows, rs := s.EnvelopeWeekly(testNow + 200)
-	if rs != store.StateOK {
-		t.Fatalf("EnvelopeWeekly state %v", rs)
-	}
-	if len(rows) != 2 {
-		t.Fatalf("envelope has %d rows, want 2 (poison row excluded)", len(rows))
-	}
-	last := rows[len(rows)-1]
-	if last.Value != 40 {
-		t.Fatalf("running max = %v, want 40 (not poisoned to 99)", last.Value)
-	}
-	if !last.Reset.Valid || last.Reset.Int64 != testReset {
-		t.Fatalf("reset = %+v, want %d (not the sentinel)", last.Reset, testReset)
-	}
-}
-
-func TestSeedGuardKeepsRowNullsOnlyBadReset(t *testing.T) {
-	db := seedDB(t)
-
-	mustSeed(t, payload(t, "45", testReset, "10", testNow+400*86400, "s1"), testNow)
-	if n := countHistory(t, db); n != 1 {
-		t.Fatalf("row should be kept: %d rows, want 1", n)
-	}
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("Open = %v", st)
-	}
-	defer s.Close()
-	sess := "s1"
-	last, _ := s.LastSessionRow(&sess)
-	if last == nil || last.WkReset == nil || *last.WkReset != testReset {
-		t.Fatalf("good weekly sample lost: %+v", last)
-	}
-	if last.SesReset != nil {
-		t.Fatalf("absurd ses_reset should be nulled, got %v", *last.SesReset)
-	}
-}
-
-func TestSeedRecordsValues(t *testing.T) {
-	seedDB(t)
-	m := rb.ParseObject([]byte(fmt.Sprintf(
-		`{"rate_limits":{"seven_day":{"used_percentage":45.5,"resets_at":%d},"five_hour":{"used_percentage":12,"resets_at":%d}},"session_id":"s1","cost":{"total_cost_usd":6.25}}`,
-		testReset, testNow+3600,
-	)))
-	mustSeed(t, m, testNow)
-
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("Open = %v", st)
-	}
-	defer s.Close()
-	sess := "s1"
-	last, rs := s.LastSessionRow(&sess)
-	if rs != store.StateOK || last == nil {
-		t.Fatalf("LastSessionRow = %+v state %v", last, rs)
-	}
-	if last.Wk != 45.5 || last.WkReset == nil || *last.WkReset != testReset {
-		t.Fatalf("weekly recorded wrong: %+v", last)
-	}
-	if last.Ses == nil || *last.Ses != 12 || last.Cost == nil || *last.Cost != 6.25 {
-		t.Fatalf("5h/cost recorded wrong: %+v", last)
-	}
-}
-
-func TestPrepareCapturesCcusageCost(t *testing.T) {
-	seedDB(t)
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("open %v", st)
-	}
-	defer s.Close()
-	raw := `{"blocks":[{"startTime":"2026-07-01T00:00:00Z","endTime":"2026-07-01T05:00:00Z","costUSD":42,"models":["claude-opus-4-8"],"isGap":false}]}`
-	blob, err := json.Marshal(map[string]any{"raw": raw, "at": 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.PutKV("blocks", blob); err != nil {
-		t.Fatal(err)
-	}
-	row, ok := Prepare(s, payload(t, "45", testReset, "", 0, "s1"), testNow)
+func TestBuildFields(t *testing.T) {
+	p := rb.ParseObject([]byte(`{"rate_limits":{"seven_day":{"used_percentage":101,"resets_at":1720100000},"five_hour":{"used_percentage":12,"resets_at":1720003600}},"session_id":"s1","cost":{"total_cost_usd":6.25}}`))
+	r, ok := Build(p, now)
 	if !ok {
-		t.Fatal("expected append")
+		t.Fatal("not ok")
 	}
-	if row.CcusageCost == nil || *row.CcusageCost != 42 {
-		t.Fatalf("ccusage_cost not captured from cache: %+v", row.CcusageCost)
-	}
-}
-
-func TestSeedDropsEpochLeakedWk(t *testing.T) {
-	db := seedDB(t)
-	mustSeed(t, payload(t, "1783720704", testReset, "", 0, "s1"), testNow)
-	if n := countHistory(t, db); n != 0 {
-		t.Fatalf("epoch-leaked wk should be dropped: %d rows, want 0", n)
+	if r.T != now || r.Wk != 100 || *r.WkReset != 1720100000 || *r.Ses != 12 || *r.SesReset != 1720003600 || *r.Cost != 6.25 || *r.Session != "s1" || r.CcusageCost != nil {
+		t.Fatalf("row = %+v", r)
 	}
 }
 
-func TestSeedClampsOvershootWk(t *testing.T) {
-	seedDB(t)
-	mustSeed(t, payload(t, "101", testReset, "", 0, "s1"), testNow)
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("Open = %v", st)
+func TestBuildClampsResets(t *testing.T) {
+	far := now + maxResetAhead + 1
+	p := rb.ParseObject([]byte(`{"rate_limits":{"seven_day":{"used_percentage":45,"resets_at":` + strconv.FormatInt(far, 10) + `},"five_hour":{"used_percentage":12,"resets_at":` + strconv.FormatInt(far, 10) + `}}}`))
+	r, ok := Build(p, now)
+	if !ok || r.WkReset != nil || r.SesReset != nil {
+		t.Fatalf("row = %+v ok = %v", r, ok)
 	}
-	defer s.Close()
-	sess := "s1"
-	last, _ := s.LastSessionRow(&sess)
-	if last == nil || last.Wk != 100 {
-		t.Fatalf("wk 101 should clamp to 100: %+v", last)
+	edge := now + maxResetAhead
+	p = rb.ParseObject([]byte(`{"rate_limits":{"seven_day":{"used_percentage":45,"resets_at":` + strconv.FormatInt(edge, 10) + `}}}`))
+	r, _ = Build(p, now)
+	if r.WkReset == nil || *r.WkReset != edge {
+		t.Fatalf("edge reset dropped: %+v", r.WkReset)
 	}
 }
 
-func TestSeedNullsEpochLeakedSes(t *testing.T) {
-	seedDB(t)
-	mustSeed(t, payload(t, "45", testReset, "1783720704", testNow+3600, "s1"), testNow)
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("Open = %v", st)
+func TestSkip(t *testing.T) {
+	last := Row{T: now, Wk: 45, WkReset: ptr(int64(5)), Ses: ptr(10.0)}
+	cases := []struct {
+		name string
+		last *Row
+		r    Row
+		at   int64
+		want bool
+	}{
+		{"nil last", nil, last, now, false},
+		{"wk changed", &last, Row{Wk: 46, WkReset: ptr(int64(5)), Ses: ptr(10.0)}, now + 1, false},
+		{"wk reset changed", &last, Row{Wk: 45, WkReset: ptr(int64(6)), Ses: ptr(10.0)}, now + 1, false},
+		{"same ses", &last, Row{Wk: 45, WkReset: ptr(int64(5)), Ses: ptr(10.0)}, now + 1, true},
+		{"ses moved inside interval", &last, Row{Wk: 45, WkReset: ptr(int64(5)), Ses: ptr(11.0)}, now + 59, true},
+		{"ses moved at interval", &last, Row{Wk: 45, WkReset: ptr(int64(5)), Ses: ptr(11.0)}, now + 60, false},
 	}
-	defer s.Close()
-	sess := "s1"
-	last, _ := s.LastSessionRow(&sess)
-	if last == nil || last.Ses != nil {
-		t.Fatalf("epoch-leaked ses should be nulled: %+v", last)
+	for _, c := range cases {
+		if got := Skip(c.last, c.r, c.at, 60); got != c.want {
+			t.Errorf("%s: Skip = %v, want %v", c.name, got, c.want)
+		}
 	}
 }
