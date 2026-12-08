@@ -8,7 +8,7 @@
 #             may import leaf and infra.
 #   domain  = burn, runway, pool, profile, rhythm, calib, history, analyzer
 #             may import leaf and domain only (the domain does no I/O).
-#   surface = report, status, statusline, warn, run, initcmd, configcmd
+#   surface = report, status, statusline, warn, run, initcmd, configcmd, settings
 #             may import anything in the lower layers and other surface packages.
 #
 # mayDependOn lists exactly today's edges. An edge that breaks the layering
@@ -44,6 +44,7 @@ components:
   rhythm:     { in: rhythm }
   run:        { in: run }
   runway:     { in: runway }
+  settings:   { in: settings }
   status:     { in: status }
   statusline: { in: statusline }
   store:      { in: store }
@@ -91,10 +92,8 @@ deps:
       - store # known violation
   pool:
     mayDependOn:
-      - env # known violation
       - profile
       - rb
-      - store # known violation
   profile:
     mayDependOn:
       - env # known violation
@@ -113,15 +112,17 @@ deps:
 
   # surface
   report:
-    mayDependOn: [calib, clock, env, fmtx, pool, profile, rb, store]
+    mayDependOn: [calib, clock, env, fmtx, pool, profile, rb, settings, store]
   status:
-    mayDependOn: [burn, calib, clock, env, fmtx, paths, pool, profile, rb, report, runway, store]
+    mayDependOn: [burn, calib, clock, env, fmtx, paths, pool, profile, rb, report, runway, settings, store]
   statusline:
-    mayDependOn: [calib, config, env, fmtx, history, paths, pool, profile, rb, store]
+    mayDependOn: [calib, config, env, fmtx, history, paths, pool, profile, rb, settings, store]
+  settings:
+    mayDependOn: [env, pool]
   warn:
-    mayDependOn: [config, env, fmtx, pool, profile, rb, store]
+    mayDependOn: [config, env, fmtx, pool, profile, rb, settings, store]
   run:
-    mayDependOn: [env, fmtx, pool, rb, report, store]
+    mayDependOn: [env, fmtx, pool, profile, rb, report, settings, store]
   initcmd:
     mayDependOn: [fmtx, paths, statusline, store]
   configcmd:
