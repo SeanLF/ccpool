@@ -1,6 +1,6 @@
 ---
 name: checking-usage
-description: Use when you need the current time and how much Claude usage budget is left (session/5h window + weekly pool). Triggers: deciding whether to keep going in a long or autonomous loop, or before claiming a budget-bounded task is done.
+description: "Use when you need the current time and how much Claude usage budget is left (session/5h window + weekly pool). Triggers: deciding whether to keep going in a long or autonomous loop, or before claiming a budget-bounded task is done."
 ---
 
 Get the time and the remaining Claude budget, then act on the verdict.
