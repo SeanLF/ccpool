@@ -12,3 +12,4 @@
   check: 'failsfirst refuses NO_FAILFIRST=1 unless a branch commit has a reason line.'
 - mistake: A lint probe was undone with git checkout, which also reverted uncommitted work in the same file.
 - mistake: A test ran git under the commit hook's GIT_DIR, committed into the real repo and set core.bare.
+- mistake: The commit hook resolved an empty package list and passed, testing only the repo root.
