@@ -5,13 +5,12 @@
 set -eu
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 repo="$(cd "$here/.." && pwd)"
-data=/tmp/ccpool-demo # neutral path: it shows in the recordings
-rm -rf "$data"; mkdir -p "$data"
+data="$(mktemp -d /tmp/ccpool-demo.XXXXXX)" # private (0700), and no home path in the recordings
 
 now=$(date +%s)
 reset=$((now + 4 * 86400)) # ~4 days to the weekly reset
 
-# Isolate ALL ccpool state in a fresh SQLite store under /tmp/ccpool-demo (one demo run at a time), and run a freshly-built binary so the
+# Isolate ALL ccpool state in a fresh SQLite store in a private temp dir, and run a freshly-built binary so the
 # demo matches the current code. ccpool-owned state is the DB (history + snapshots + kv caches).
 export CCPOOL_HOME="$data"
 export CCPOOL_DB="$data/ccpool.db"
