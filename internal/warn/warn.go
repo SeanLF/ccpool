@@ -27,10 +27,10 @@ type sig struct {
 }
 
 type config struct {
-	stale, throttle, ctxThrottle, coast int64
-	ctxWarn, ctxWarnLeft, sesWarn       float64
-	margin                              float64
-	tmp                                 string
+	stale, throttle, ctxThrottle  int64
+	ctxWarn, ctxWarnLeft, sesWarn float64
+	rules                         pool.Rules
+	tmp                           string
 }
 
 func load() config {
@@ -38,11 +38,10 @@ func load() config {
 		stale:       env.Int64("CCPOOL_WARN_STALE_SECS", 3600),
 		throttle:    env.Int64("CCPOOL_WARN_THROTTLE_SECS", 1800),
 		ctxThrottle: env.Int64("CCPOOL_WARN_CTX_THROTTLE_SECS", 600),
-		coast:       env.Int64("CCPOOL_COAST_SECS", 43200),
 		ctxWarn:     env.Float("CCPOOL_WARN_CTX_PCT", 85),
 		ctxWarnLeft: float64(env.Int64("CCPOOL_WARN_CTX_LEFT", 30000)),
 		sesWarn:     env.Float("CCPOOL_WARN_5H_PCT", 85),
-		margin:      env.Float("CCPOOL_PACE_MARGIN", 3),
+		rules:       pool.LoadRules(),
 		tmp:         tmpDir(),
 	}
 }
@@ -94,7 +93,7 @@ func signals(cfg config, snaps []map[string]any, sessionID string, now int64) []
 	if age, ok := pool.DataAge(snaps, now); ok && age <= cfg.stale {
 		if wk, ok := pool.GetWindow(snaps, "seven_day", now, pool.Week+86400); ok {
 			p := pool.GetPace(wk.Used, wk.Reset, now)
-			if p.Delta > cfg.margin && p.ToReset > cfg.coast {
+			if cfg.rules.PaceWarn(p) {
 				out = append(out, sig{"pace", cfg.throttle, paceText(wk.Used, p)})
 			}
 		}

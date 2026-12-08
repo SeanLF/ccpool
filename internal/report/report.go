@@ -8,7 +8,6 @@ import (
 
 	"github.com/SeanLF/ccpool/internal/calib"
 	"github.com/SeanLF/ccpool/internal/clock"
-	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
 	"github.com/SeanLF/ccpool/internal/profile"
@@ -29,14 +28,6 @@ type Weekly struct {
 	Reset      int64
 	Age        int64
 	Confidence Confidence
-}
-
-func margin() float64 {
-	return env.Float("CCPOOL_PACE_MARGIN", 3)
-}
-
-func coast() int64 {
-	return env.Int64("CCPOOL_COAST_SECS", 43200)
 }
 
 func ResolveWeekly(s *store.Store, now int64) (Weekly, bool) {
@@ -77,7 +68,8 @@ func (w Weekly) Stamp() string {
 }
 
 func PacePhrase(p pool.Pace) string {
-	if p.ToReset < coast() {
+	rules := pool.LoadRules()
+	if rules.Coasting(p) {
 		return "reset in " + fmtx.Dur(p.ToReset) + " -- unspent budget is use-it-or-lose-it, burn freely"
 	}
 	frame := "of the week elapsed"
@@ -85,11 +77,10 @@ func PacePhrase(p pool.Pace) string {
 		frame = "of your work-rhythm pace"
 	}
 	el := rb.RoundToInt(p.ElapsedPct)
-	m := margin()
 	switch {
-	case p.Delta > m:
+	case rules.Ahead(p):
 		return fmt.Sprintf("%d pts AHEAD of pace (%d%% %s) -- burning fast", rb.RoundToInt(p.Delta), el, frame)
-	case p.Delta < -m:
+	case rules.Behind(p):
 		return fmt.Sprintf("%d pts under pace (%d%% %s) -- banked headroom", rb.RoundToInt(-p.Delta), el, frame)
 	default:
 		return fmt.Sprintf("on pace (~%d%% %s)", el, frame)

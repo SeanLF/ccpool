@@ -30,7 +30,7 @@ func TestForfeitAndBurnDown(t *testing.T) {
 			if got := Forfeit(c.wk, now); math.Abs(got-c.want) > 1e-9 {
 				t.Errorf("Forfeit = %v, want %v", got, c.want)
 			}
-			if got := BurnDown(c.wk, now); got != c.burn {
+			if got := (Rules{BurnDownForfeit: 15}).BurnDown(c.wk, now); got != c.burn {
 				t.Errorf("BurnDown = %v, want %v", got, c.burn)
 			}
 		})
