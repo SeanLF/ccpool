@@ -158,3 +158,26 @@ func TestPixelMarkersArePerTerminal(t *testing.T) {
 		t.Error("a second pane made the first re-upload an unchanged image")
 	}
 }
+
+func TestDrawBarTracksTodaysHeadroomOnly(t *testing.T) {
+	raw, err := drawBar(0.45, 0.50, -5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	alpha := func(k int) uint32 {
+		_, _, _, a := img.At(k*pixCol+pixCol/2, 2).RGBA()
+		return a >> 8
+	}
+	if a := alpha(3); a == 0 || a == 255 {
+		t.Errorf("today's headroom alpha = %d, want a faint track", a)
+	}
+	for _, k := range []int{4, 6} {
+		if a := alpha(k); a != 0 {
+			t.Errorf("day %d top alpha = %d, want empty", k, a)
+		}
+	}
+}
