@@ -17,6 +17,7 @@ import (
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/runway"
+	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
@@ -215,8 +216,8 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 	used, reset := wk.Used, wk.Reset
 	*lines = append(*lines, fmt.Sprintf("WEEKLY   %d%% used  ·  resets in %s  (7d window)", rb.RoundToInt(used), fmtx.Dur(reset-now)))
 
-	p := pool.GetPace(used, reset, now)
-	paceWarn := pool.LoadRules().PaceWarn(p)
+	p := pool.GetPace(profile.Load(), used, reset, now)
+	paceWarn := settings.Rules().PaceWarn(p)
 	daysLeft := math.Max(float64(reset-now)/86400.0, 0.0001)
 	remaining := math.Max(100.0-used, 0.0)
 	todayCap := clampF(math.Min(remaining, remaining/daysLeft), 0, 100)
@@ -277,7 +278,7 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool, sesSoon, paceWarn bool, now int64) string {
 	sessionFull := env.Float("CCPOOL_CHECK_SES_FULL", 92)
 	weeklyLow := env.Float("CCPOOL_CHECK_WEEKLY_LOW", 90)
-	rules := pool.LoadRules()
+	rules := settings.Rules()
 
 	wkLeft := 0
 	if wkOK {

@@ -11,6 +11,7 @@ import (
 	"github.com/SeanLF/ccpool/internal/pool"
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
+	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/muesli/termenv"
 )
 
@@ -281,7 +282,7 @@ func verdict(used float64, d int, reset, now int64, pal palette) string {
 		return ""
 	case d >= 1:
 		return pal.red + fmt.Sprintf("%d%%↑", d) + pal.reset
-	case -d >= 1 && pool.LoadRules().BurnDown(pool.Window{Used: used, Reset: reset}, now):
+	case -d >= 1 && settings.Rules().BurnDown(pool.Window{Used: used, Reset: reset}, now):
 		return pal.yellow + fmt.Sprintf("%d%%↓", -d) + pal.reset
 	case d <= -1:
 		return fmt.Sprintf("%d%%↓", -d)

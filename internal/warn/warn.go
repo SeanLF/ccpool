@@ -17,6 +17,7 @@ import (
 	"github.com/SeanLF/ccpool/internal/pool"
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
+	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
@@ -41,7 +42,7 @@ func load() config {
 		ctxWarn:     env.Float("CCPOOL_WARN_CTX_PCT", 85),
 		ctxWarnLeft: float64(env.Int64("CCPOOL_WARN_CTX_LEFT", 30000)),
 		sesWarn:     env.Float("CCPOOL_WARN_5H_PCT", 85),
-		rules:       pool.LoadRules(),
+		rules:       settings.Rules(),
 		tmp:         tmpDir(),
 	}
 }
@@ -73,7 +74,7 @@ func Run(payload map[string]any, now int64) string {
 	if s != nil {
 		defer s.Close()
 	}
-	snaps := pool.LoadSnapshots(s)
+	snaps := store.LoadSnapshots(s)
 	if len(snaps) == 0 {
 		return ""
 	}
@@ -92,7 +93,7 @@ func signals(cfg config, snaps []map[string]any, sessionID string, now int64) []
 
 	if age, ok := pool.DataAge(snaps, now); ok && age <= cfg.stale {
 		if wk, ok := pool.GetWindow(snaps, "seven_day", now, pool.Week+86400); ok {
-			p := pool.GetPace(wk.Used, wk.Reset, now)
+			p := pool.GetPace(profile.Load(), wk.Used, wk.Reset, now)
 			if cfg.rules.PaceWarn(p) {
 				out = append(out, sig{"pace", cfg.throttle, paceText(wk.Used, p)})
 			}
