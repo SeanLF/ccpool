@@ -13,7 +13,8 @@ ccpool check
 - Full session window with weekly room: pause until reset. Do not stop for good.
 - Weekly pool near full and reset far off: land in-flight work, then stop. `COAST` (reset within 12h): keep going.
 - Only if the user asked you to spend budget, and you are under pace: push harder.
-- Exit 2 or `STALE`: report it. Do not guess.
+- `BURN DOWN`: name the deferrable work it could fund to the user. Start it only when asked.
+- Exit 2, `STALE` or `UNKNOWN`: report it. Do not guess.
 - Weekly % is the all-models window. Per-model caps are not in it. Say so to the user before a model-heavy push.
 - Thresholds and pace profile: `ccpool config show`.
 
