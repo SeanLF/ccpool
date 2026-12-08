@@ -117,7 +117,7 @@ deps:
   status:
     mayDependOn: [burn, calib, clock, env, fmtx, paths, pool, profile, rb, report, runway, store]
   statusline:
-    mayDependOn: [calib, config, env, fmtx, history, paths, profile, rb, store]
+    mayDependOn: [calib, config, env, fmtx, history, paths, pool, profile, rb, store]
   warn:
     mayDependOn: [config, env, fmtx, pool, profile, rb, store]
   run:

@@ -2,7 +2,7 @@
 // is account-global, so the payload IS current. No $ here (see Render); `status` has it. Output
 // must stay byte-identical to the committed goldens (conformance/golden/, ANSI included).
 //
-// Groups by timescale:  now (context window + cache-TTL) · 5h · wk (7 day cells + % + reset).
+// Groups by timescale:  now (context window + cache-TTL) · 5h · wk (bar with a now tick + % + reset + gap).
 // ANSI is officially supported in statuslines (code.claude.com/docs/en/statusline).
 package statusline
 
@@ -14,6 +14,7 @@ import (
 
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
+	"github.com/SeanLF/ccpool/internal/pool"
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/muesli/termenv"
@@ -25,17 +26,10 @@ const (
 	cacheCrit = 180 // ...and bold red under this
 )
 
-// heights are the partial-height cell glyphs (index 0..8, empty to full).
-var heights = [...]string{" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"}
-
-// future is an empty day cell: dim, and a dot rather than a grey background, which reads as a heavy
-// block on light terminal themes (and a non-tty statusline can't detect the theme).
-const future = "·"
-
 // palette holds the ANSI escapes, each already gated on the colour decision (empty when colour is
 // off). Resolved per render so per-call NO_COLOR/TERM/CCPOOL_BAR_COLOR env is honoured.
 type palette struct {
-	reset, dim, yellow, red, bar, bold, sep string
+	reset, dim, yellow, red, bar, fill, bold, sep string
 }
 
 func loadPalette() palette {
@@ -66,6 +60,12 @@ func loadPalette() palette {
 		bar = "\x1b[2m"
 	}
 	bar = attr(bar)
+	// fill is the weekly bar's own fill: the statusline's plain grey unless overridden (dim washes
+	// out on dark themes), so unset stays "" rather than falling back to the bar's dim.
+	fill := ""
+	if v := os.Getenv("CCPOOL_BAR_COLOR"); v != "" {
+		fill = attr(v)
+	}
 
 	p := palette{
 		reset:  attr("\x1b[0m"),
@@ -73,6 +73,7 @@ func loadPalette() palette {
 		yellow: seq("11"), // bright yellow; already 16-colour, so unchanged across the colour tiers
 		red:    seq("9"),  // bright red
 		bar:    bar,
+		fill:   fill,
 		bold:   attr("\x1b[1m"),
 	}
 	p.sep = " " + p.dim + "·" + p.reset + " "
@@ -171,7 +172,7 @@ func Render(data map[string]any, now int64) string {
 		}
 	}
 
-	// weekly: 7 day cells + % + reset
+	// weekly: bar with a now tick + % + reset + gap to pace
 	if sd := typedHash(rl, "seven_day", "seven_day"); sd != nil {
 		used, hasUsed := typedNum(sd, "used_percentage", "seven_day.used_percentage")
 		resetF, hasReset := typedNum(sd, "resets_at", "seven_day.resets_at")
@@ -179,23 +180,24 @@ func Render(data map[string]any, now int64) string {
 		// pool.GetWindow dropping reset<=now); suppress the whole weekly segment until the payload catches up.
 		if hasUsed && !(hasReset && int64(resetF) <= now) {
 			// No %-threshold colour here: pace is the weekly alarm, so red means one thing (97% used an
-			// hour before reset is fine). The +N↑ repeats the red cells in text, so the signal survives
-			// colour-blindness and NO_COLOR.
-			// The label, % and on-pace cells stay quiet; only ahead-of-pace lights up.
-			wknum := pct(rb.RoundToInt(used))
+			// hour before reset is fine); only a capped 100% is red. The N%↑ repeats the red fill in
+			// text, so the signal survives colour-blindness and NO_COLOR.
+			pctField := pct(rb.RoundToInt(used))
+			if used >= 100 {
+				pctField = pal.red + pctField + pal.reset
+			}
 			if hasReset {
 				reset := int64(resetF)
 				pace := prof.ElapsedFraction(reset-week, now, reset)
 				d := paceDelta(used, pace)
-				seg := pal.quiet("wk") + " " + days(used/100.0, pace, d >= 1, pal) + " "
-				if d >= 1 {
-					seg += wknum + " " + pal.red + fmt.Sprintf("+%d↑", d) + pal.reset
-				} else {
-					seg += pal.quiet(wknum)
+				seg := pal.quiet("wk") + " " + tickBar(used/100.0, pace, d >= 1, pal) + " " + pctField +
+					" " + pal.quiet(resetIn(reset-now))
+				if v := verdict(used, d, reset, now, pal); v != "" {
+					seg += " " + v
 				}
-				wkGrp = append(wkGrp, seg+" "+pal.quiet(resetIn(reset-now)))
+				wkGrp = append(wkGrp, seg)
 			} else {
-				wkGrp = append(wkGrp, pal.quiet("wk")+" "+days(used/100.0, 1.0, false, pal)+" "+pal.quiet(wknum))
+				wkGrp = append(wkGrp, pal.quiet("wk")+" "+tickBar(used/100.0, 1.0, false, pal)+" "+pctField)
 			}
 		}
 	}
@@ -299,28 +301,52 @@ func paceDelta(used, paceFrac float64) int {
 	return rb.RoundToInt(used - paceFrac*100)
 }
 
-// days is the week as 7 cells, each a seventh of it, filled in order by cumulative use. When ahead
-// of pace (paceDelta >= 1), the cells holding use past the pace point are red.
-// At most one colour per cell plus empty space, so a cell never needs a background colour.
-func days(usedFrac, paceFrac float64, ahead bool, pal palette) string {
+// tickBar is claude.ai's usage bar at terminal scale: 8 cells of used%, half-height fill on a thin
+// track (full-height block glyphs draw as heavy slabs taller than the text), and a thin tick where
+// an even pace puts "now". Fill at or past the tick is red when ahead of pace (paceDelta >= 1).
+func tickBar(usedFrac, paceFrac float64, ahead bool, pal palette) string {
+	const cells = 8
 	var b strings.Builder
-	for k := range 7 {
-		f := min(max(usedFrac*7-float64(k), 0), 1)
-		n := rb.RoundToInt(f * 8)
-		if n == 0 && f > 1e-9 {
-			n = 1 // any use shows, however small
+	tick := min(int(paceFrac*cells), cells-1)
+	for k := range cells {
+		switch halves := min(max(rb.RoundToInt((usedFrac*cells-float64(k))*2), 0), 2); {
+		case k == tick && !ahead && halves < 2:
+			// Under pace, the tick outranks a half-cell fill end: the gap is the reading, and a hidden
+			// tick looks like being on pace.
+			b.WriteString("│")
+		case halves > 0:
+			col, g := pal.fill, "▄"
+			if halves == 1 {
+				g = "▖"
+			}
+			if ahead && k >= tick {
+				col = pal.red
+			}
+			b.WriteString(col + g + pal.reset)
+		case k == tick:
+			b.WriteString("│")
+		default:
+			b.WriteString(pal.dim + "▁" + pal.reset)
 		}
-		if n == 0 {
-			b.WriteString(pal.dim + future + pal.reset)
-			continue
-		}
-		col := pal.bar
-		if ahead && float64(k+1)/7 > paceFrac {
-			col = pal.red
-		}
-		b.WriteString(col + heights[n] + pal.reset)
 	}
 	return b.String()
+}
+
+// verdict is the gap to pace in the allowance's own unit: red over, yellow when check's burn-down
+// rule fires (that much would go unspent at reset), plain under. "" when on budget (the fill meets
+// the tick) or capped (the red 100% and the reset already say it).
+func verdict(used float64, d int, reset, now int64, pal palette) string {
+	switch {
+	case used >= 100:
+		return ""
+	case d >= 1:
+		return pal.red + fmt.Sprintf("%d%%↑", d) + pal.reset
+	case -d >= 1 && pool.BurnDown(pool.Window{Used: used, Reset: reset}, now):
+		return pal.yellow + fmt.Sprintf("%d%%↓", -d) + pal.reset
+	case d <= -1:
+		return fmt.Sprintf("%d%%↓", -d)
+	}
+	return ""
 }
 
 // joinGroups joins every segment with SEP. The groups (now, 5h, week) only order the segments; a

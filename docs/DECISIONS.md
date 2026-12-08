@@ -896,3 +896,25 @@ on `message.id` + `requestId`), and 1.9k off-machine news-digest calls (`model_c
   4x session ratio implies ~1.8x, matching public reports (1.5-2x, finopsllm 2026-09-27). Unresolved.
 - **Off-machine usage is small:** news-digest is ~$5/day API-equivalent (~0.25 wk-points/day);
   claude.ai's usage-by-product page showed 100% Claude Code, so nothing else draws the pool.
+
+## Statusline: the weekly segment becomes claude.ai's bar with a now tick (2026-12-08)
+
+Supersedes the 7-day-cells weekly meter above. Reached by a dozen demo rounds rendered in a real
+Claude Code statusline and judged by the user; the rejected options are listed so they aren't retried.
+
+- **Shape:** `wk ▄▄▄▄▄▄│▁ 72% ↻1d05h 11%↓`. An 8-cell bar of % used: half-height `▄` fill ending in
+  a `▖` half cell, thin `▁` track on the same baseline, thin `│` tick where an even pace puts you
+  now. It is claude.ai's usage bar ("Now: day 6 of 7") at terminal scale. Fill past the tick is red.
+- **Why half-height:** the terminal draws block elements as boxes the full cell height, so `█` and
+  the eighth-left blocks are heavy slabs taller than the text; dim fill washes out on dark themes.
+- **Verdict last, as `N%↓` / `N%↑`:** the gap in the allowance's own unit. Under is plain (it is the
+  headroom the user wants to see; "on track" hid 10 points), over is red, and yellow when
+  `pool.BurnDown` fires (that much would go unspent at reset; spend it before `↻`). Nothing when on
+  budget (the fill meets the tick) or at 100% (the red `100%` and `↻` say it).
+- **Fixed widths:** `%2d%%` and the 5-rune `↻` sit before the verdict, so only the verdict's last
+  cell or two ever moves. The `↻` is always shown, so the yellow state adds no tail.
+- **Rejected:** a gauge centred on the gap (needs a legend), a zoomed bar, history or sparklines,
+  hours-left estimates (use can burn far faster than pace), `·` separators, braille (taller than a
+  line), box-drawing weight contrast, "on track", "N under pace" (jargon), "budget" words and "used"
+  (the arrow already marks the second number). Colour hysteresis at the yellow threshold is skipped:
+  it only flips a colour now, and stateless keeps the hot path write-free.
