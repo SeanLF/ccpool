@@ -8,6 +8,7 @@ Set Width 1500
 Set Height 300
 Set Padding 24
 Set Theme "Catppuccin Mocha"
+Set WaitTimeout 30s
 
 Hide
 Type "source demo/setup.sh && clear" Enter
@@ -16,10 +17,11 @@ Show
 
 Type "# the statusline ccpool renders inside Claude Code:" Enter
 Sleep 900ms
-Type "cat demo/.data/payload.json | ccpool statusline; echo" Enter
+Type "ccpool statusline < /tmp/ccpool-demo/payload.json; echo" Enter
 Sleep 2500ms
 
 Type "# the full readout -- $ of pool left, pace, burn, working-hours runway:" Enter
 Sleep 900ms
 Type "ccpool status" Enter
-Sleep 4000ms
+Wait
+Sleep 3000ms

@@ -5,7 +5,7 @@
 set -eu
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 repo="$(cd "$here/.." && pwd)"
-data="$here/.data"
+data=/tmp/ccpool-demo # neutral path: it shows in the recordings
 rm -rf "$data"; mkdir -p "$data"
 
 now=$(date +%s)

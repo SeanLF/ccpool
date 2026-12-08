@@ -36,11 +36,11 @@ ast: ## ast-grep rules: no prose comments, no clock reads outside main.go
 	uvx --quiet --from ast-grep-cli==0.39.6 ast-grep scan
 
 # Pinned like the Go tools; uvx fetches it once and caches it. The schema rejects placeholder checks.
-workflows: ## audit GitHub workflows: actions pinned by hash, no persisted credentials
-	uvx --quiet zizmor@1.33.1 --offline .github
-
 ledger: ## validate the mistakes ledger
 	uvx --quiet check-jsonschema@0.40.0 --schemafile docs/mistakes.schema.json docs/mistakes.yml
+
+workflows: ## audit GitHub workflows: actions pinned by hash, no persisted credentials
+	uvx --quiet zizmor@1.33.1 --offline .github
 
 test: ## run the test suite (conformance runs against committed goldens; no Ruby needed)
 	go test ./...
@@ -53,3 +53,4 @@ check: fmt-check vet staticcheck vuln arch ast ledger workflows test ## the full
 demo: ## regenerate the demo GIFs (needs vhs: `brew install vhs`)
 	vhs demo/overview.tape
 	vhs demo/init.tape
+	vhs demo/check.tape && rm -f demo/_check.gif
