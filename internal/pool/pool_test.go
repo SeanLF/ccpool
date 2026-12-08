@@ -2,65 +2,17 @@ package pool
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"testing"
 
-	"github.com/SeanLF/ccpool/internal/store"
+	"github.com/SeanLF/ccpool/internal/profile"
 )
 
-func TestLoadSnapshotsFromStore(t *testing.T) {
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "ccpool.db")
-	t.Setenv("CCPOOL_HOME", dir)
-	t.Setenv("CCPOOL_DB", dbPath)
-
-	const now = 1720000000
-	payloads := [][]byte{
-		[]byte(`{"session_id":"s1","captured_at":1719999990,"rate_limits":{"seven_day":{"used_percentage":50,"resets_at":1720300000},"five_hour":{"used_percentage":30,"resets_at":1720003600}}}`),
-		[]byte(`{"session_id":"s2","captured_at":1719999995,"rate_limits":{"seven_day":{"used_percentage":62,"resets_at":1720300000},"five_hour":{"used_percentage":20,"resets_at":1720003600}}}`),
-	}
-	if err := store.SeedSnapshots(dbPath, payloads); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("open = %v", st)
-	}
-	defer s.Close()
-
-	snaps := LoadSnapshots(s)
-	if len(snaps) != 2 {
-		t.Fatalf("LoadSnapshots = %d rows, want 2", len(snaps))
-	}
-	wk, ok := Weekly(snaps, now)
-	if !ok || wk.Used != 62 {
-		t.Errorf("Weekly = %+v ok=%v, want Used 62", wk, ok)
-	}
-	fh, ok := FiveHour(snaps, now)
-	if !ok || fh.Used != 30 {
-		t.Errorf("FiveHour = %+v ok=%v, want Used 30", fh, ok)
-	}
-	age, ok := DataAge(snaps, now)
-	if !ok || age != now-1719999995 {
-		t.Errorf("DataAge = %d ok=%v, want %d", age, ok, now-1719999995)
-	}
-}
-
-func TestLoadSnapshotsEmptyStore(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("CCPOOL_HOME", dir)
-	t.Setenv("CCPOOL_DB", filepath.Join(dir, "ccpool.db"))
-	s, st := store.Open()
-	if st != store.StateOK || s == nil {
-		t.Fatalf("open = %v", st)
-	}
-	defer s.Close()
-	if snaps := LoadSnapshots(s); len(snaps) != 0 {
-		t.Fatalf("LoadSnapshots on empty store = %d, want 0", len(snaps))
-	}
-	if snaps := LoadSnapshots(nil); len(snaps) != 0 {
-		t.Fatalf("LoadSnapshots(nil) = %d, want 0 (fail open)", len(snaps))
+func TestGetPaceUsesPassedProfile(t *testing.T) {
+	const reset, now = int64(1_720_345_600), int64(1_720_345_600 - Week + 3*86400)
+	uni := profile.Config{Days: map[int]bool{0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true}, H0: 0, H1: 24}
+	skew := profile.Config{Days: map[int]bool{1: true, 2: true, 3: true, 4: true, 5: true}, H0: 9, H1: 17}
+	if a, b := GetPace(uni, 50, reset, now), GetPace(skew, 50, reset, now); a.ElapsedPct == b.ElapsedPct {
+		t.Errorf("uniform and scheduled profiles gave the same ElapsedPct %v", a.ElapsedPct)
 	}
 }
 

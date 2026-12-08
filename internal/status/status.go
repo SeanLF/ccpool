@@ -7,9 +7,11 @@ import (
 	"github.com/SeanLF/ccpool/internal/calib"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
+	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/report"
 	"github.com/SeanLF/ccpool/internal/runway"
+	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
@@ -45,7 +47,7 @@ func Status(now int64) []string {
 	lines := []string{
 		"Weekly pool  ·  " + strconv.Itoa(rb.RoundToInt(used)) + "% used" + dollars +
 			"  ·  resets " + report.At(wk.Reset) + " (" + fmtx.Dur(wk.Reset-now) + ")" + wk.Stamp(),
-		"Pace         ·  " + report.PacePhrase(pool.GetPace(used, wk.Reset, now)),
+		"Pace         ·  " + report.PacePhrase(pool.GetPace(profile.Load(), used, wk.Reset, now)),
 	}
 
 	var pr burn.Projection
@@ -75,10 +77,10 @@ func Status(now int64) []string {
 		lines = append(lines, g)
 	}
 
-	snaps := pool.LoadSnapshots(s)
+	snaps := store.LoadSnapshots(s)
 	if fh, ok := pool.GetWindow(snaps, "five_hour", now, 6*3600); ok {
 		age, _ := pool.DataAge(snaps, now)
-		if age <= pool.Stale() && fh.Used >= 70 {
+		if age <= settings.Stale() && fh.Used >= 70 {
 			lines = append(lines, "5h window    ·  "+strconv.Itoa(rb.RoundToInt(fh.Used))+
 				"% used (resets "+fmtx.Dur(fh.Reset-now)+") -- session throttle near")
 		}

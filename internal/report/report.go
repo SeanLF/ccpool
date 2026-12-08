@@ -12,6 +12,7 @@ import (
 	"github.com/SeanLF/ccpool/internal/pool"
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
+	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
@@ -31,14 +32,14 @@ type Weekly struct {
 }
 
 func ResolveWeekly(s *store.Store, now int64) (Weekly, bool) {
-	snaps := pool.LoadSnapshots(s)
+	snaps := store.LoadSnapshots(s)
 	w, ok := pool.GetWindow(snaps, "seven_day", now, pool.Week+86400)
 	if !ok {
 		return Weekly{}, false
 	}
 	age, _ := pool.DataAge(snaps, now)
 	res := Weekly{Used: w.Used, Reset: w.Reset, Age: age, Confidence: Fresh}
-	if age <= pool.Stale() {
+	if age <= settings.Stale() {
 		return res, true
 	}
 
@@ -68,7 +69,7 @@ func (w Weekly) Stamp() string {
 }
 
 func PacePhrase(p pool.Pace) string {
-	rules := pool.LoadRules()
+	rules := settings.Rules()
 	if rules.Coasting(p) {
 		return "reset in " + fmtx.Dur(p.ToReset) + " -- unspent budget is use-it-or-lose-it, burn freely"
 	}

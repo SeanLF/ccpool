@@ -11,8 +11,10 @@ import (
 	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/pool"
+	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
 	"github.com/SeanLF/ccpool/internal/report"
+	"github.com/SeanLF/ccpool/internal/settings"
 	"github.com/SeanLF/ccpool/internal/store"
 )
 
@@ -44,14 +46,14 @@ func DownshiftEnv(now int64) (map[string]string, string) {
 		return map[string]string{}, "no usable usage data -> no downshift (fail open)"
 	}
 
-	p := pool.GetPace(wk.Used, wk.Reset, now)
-	snaps := pool.LoadSnapshots(s)
+	p := pool.GetPace(profile.Load(), wk.Used, wk.Reset, now)
+	snaps := store.LoadSnapshots(s)
 	fh, fhOK := pool.FiveHour(snaps, now)
 	age, ageOK := pool.DataAge(snaps, now)
 	if !ageOK {
 		age = 0
 	}
-	fhHot := fhOK && age <= pool.Stale() && fh.Used >= fiveHCap()
+	fhHot := fhOK && age <= settings.Stale() && fh.Used >= fiveHCap()
 
 	tag := ""
 	if wk.Confidence == report.Estimated {
@@ -59,7 +61,7 @@ func DownshiftEnv(now int64) (map[string]string, string) {
 	}
 	dm, de := dmodel(), deffort()
 	down := map[string]string{subagentModelKey: dm, effortKey: de}
-	rules := pool.LoadRules()
+	rules := settings.Rules()
 
 	switch {
 

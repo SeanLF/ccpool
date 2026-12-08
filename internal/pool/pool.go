@@ -3,34 +3,17 @@ package pool
 import (
 	"math"
 
-	"github.com/SeanLF/ccpool/internal/env"
 	"github.com/SeanLF/ccpool/internal/profile"
 	"github.com/SeanLF/ccpool/internal/rb"
-	"github.com/SeanLF/ccpool/internal/store"
 )
 
 const Week = 7 * 86400
 
 const resetJitter = 300
 
-func Stale() int64 {
-	return env.Int64("CCPOOL_STALE_SECS", 120)
-}
-
 type Window struct {
 	Used  float64
 	Reset int64
-}
-
-func LoadSnapshots(s *store.Store) []map[string]any {
-	if s == nil {
-		return nil
-	}
-	snaps, st := s.Snapshots()
-	if st != store.StateOK {
-		return nil
-	}
-	return snaps
 }
 
 func GetWindow(snaps []map[string]any, key string, now, maxAhead int64) (Window, bool) {
@@ -93,8 +76,8 @@ type Pace struct {
 	ToReset    int64
 }
 
-func GetPace(used float64, reset, now int64) Pace {
-	pct := profile.Load().ElapsedFraction(reset-Week, now, reset) * 100
+func GetPace(prof profile.Config, used float64, reset, now int64) Pace {
+	pct := prof.ElapsedFraction(reset-Week, now, reset) * 100
 	return Pace{ElapsedPct: pct, Delta: used - pct, ToReset: reset - now}
 }
 
