@@ -14,7 +14,7 @@ func TestPixelsOK(t *testing.T) {
 	}{
 		{"rex", map[string]string{"TERM_PROGRAM": "rex"}, true},
 		{"unknown terminal", map[string]string{"TERM_PROGRAM": "iTerm.app"}, false},
-		{"ghostty", map[string]string{"TERM_PROGRAM": "ghostty"}, true},
+		{"ghostty", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty"}, true},
 		{"wezterm needs a probe", map[string]string{"TERM_PROGRAM": "WezTerm"}, false},
 		{"no terminal named", map[string]string{"TERM_PROGRAM": ""}, false},
 		{"herdr pane", map[string]string{"TERM_PROGRAM": "herdr"}, false},
@@ -33,6 +33,9 @@ func TestPixelsOK(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			for _, k := range []string{"TERM_PROGRAM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM", "CCPOOL_PIXELS", "CCPOOL_BAR_COLOR"} {
 				t.Setenv(k, c.env[k])
+			}
+			if v, ok := c.env["TERM"]; ok {
+				t.Setenv("TERM", v)
 			}
 			if got := OK(); got != c.want {
 				t.Errorf("OK() = %v, want %v", got, c.want)
@@ -146,7 +149,7 @@ func TestTermKeyNamesTheInnermostLayer(t *testing.T) {
 		{"ghostty inside zellij", map[string]string{"TERM_PROGRAM": "ghostty", "ZELLIJ": "0"}, "zellij"},
 		{"rex inside screen", map[string]string{"TERM_PROGRAM": "rex", "STY": "1.pts"}, "screen"},
 		{"tmux inside herdr", map[string]string{"TERM_PROGRAM": "tmux", "TMUX": "x", "HERDR_SESSION": "s"}, "tmux"},
-		{"plain rex", map[string]string{"TERM_PROGRAM": "rex"}, "rex"},
+		{"plain rex", map[string]string{"TERM_PROGRAM": "rex", "TERM": "xterm-256color"}, "rex"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -229,6 +232,8 @@ func TestTermKeyDistrustsInheritedTermProgram(t *testing.T) {
 		{"gnome terminal opened from rex", map[string]string{"TERM_PROGRAM": "rex", "TERM": "xterm-256color", "VTE_VERSION": "7600"}, ""},
 		{"konsole opened from rex", map[string]string{"TERM_PROGRAM": "rex", "KONSOLE_VERSION": "230804"}, ""},
 		{"real ghostty", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty"}, "ghostty"},
+		{"ghostty opened from gnome terminal", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty", "VTE_VERSION": "7600"}, "ghostty"},
+		{"xterm-256color terminal opened from ghostty", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-256color"}, ""},
 		{"real rex", map[string]string{"TERM_PROGRAM": "rex", "TERM": "xterm-256color"}, "rex"},
 	}
 	for _, c := range cases {
@@ -247,5 +252,21 @@ func TestTermKeyDistrustsInheritedTermProgram(t *testing.T) {
 func TestPlaceholdersNeverIndexPastTheMarks(t *testing.T) {
 	if got := strings.Count(Placeholders(1, 99), "\U0010EEEE"); got != len(marks) {
 		t.Errorf("placeholders = %d, want %d", got, len(marks))
+	}
+}
+
+func TestApprovalIsBoundToTERM(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("TERM_PROGRAM", "WezTerm")
+	t.Setenv("TERM", "xterm-256color")
+	if err := Approve("wezterm"); err != nil {
+		t.Fatal(err)
+	}
+	if _, st := Detect(); st != Approved {
+		t.Fatalf("wezterm = %v, want approved", st)
+	}
+	t.Setenv("TERM", "alacritty")
+	if _, st := Detect(); st != Untested {
+		t.Errorf("alacritty opened from wezterm = %v, want untested", st)
 	}
 }

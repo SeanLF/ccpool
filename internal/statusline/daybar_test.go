@@ -140,8 +140,8 @@ func TestPaceDeltaClampsAbsurdValues(t *testing.T) {
 		used, pace float64
 		want       int
 	}{
-		{1e308, 0.5, 1000},
-		{-1e308, 0.5, -1000},
+		{1e308, 0.5, 999},
+		{-1e308, 0.5, -999},
 		{55, 0.5, 5},
 	}
 	for _, c := range cases {
@@ -154,8 +154,8 @@ func TestPaceDeltaClampsAbsurdValues(t *testing.T) {
 func TestVerdictOnAbsurdUsage(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	pal := loadPalette()
-	if got := verdict(-1e308, paceDelta(-1e308, 0.5), 1<<40, 0, pal); got != "1000%↓" {
-		t.Errorf("verdict = %q, want 1000%%↓", got)
+	if got := verdict(-1e308, paceDelta(-1e308, 0.5), 1<<40, 0, pal); got != "999%↓" {
+		t.Errorf("verdict = %q, want 999%%↓", got)
 	}
 }
 

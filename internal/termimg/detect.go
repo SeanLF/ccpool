@@ -26,7 +26,7 @@ var (
 	muxNames    = []string{"tmux", "herdr", "zellij", "screen"}
 	builtinTERM = map[string][]string{
 		"rex":     {"xterm-256color"},
-		"ghostty": {"xterm-ghostty", "xterm-256color"},
+		"ghostty": {"xterm-ghostty"},
 	}
 	muxVars = [][2]string{{"ZELLIJ", "zellij"}, {"STY", "screen"}, {"TMUX", "tmux"}, {"HERDR_SESSION", "herdr"}}
 )
@@ -54,9 +54,14 @@ func termKey() string {
 }
 
 func inherited(prog string) bool {
-	t := os.Getenv("TERM")
-	if want, ok := builtinTERM[prog]; ok && t != "" && !slices.Contains(want, t) {
-		return true
+	if want, ok := builtinTERM[prog]; ok {
+		t := os.Getenv("TERM")
+		if !slices.Contains(want, t) {
+			return true
+		}
+		if t != "xterm-256color" {
+			return false
+		}
 	}
 	return os.Getenv("VTE_VERSION") != "" || os.Getenv("KONSOLE_VERSION") != ""
 }
@@ -92,10 +97,13 @@ func approved() []string {
 	if err != nil {
 		return nil
 	}
+	term := os.Getenv("TERM")
 	var out []string
 	for line := range strings.SplitSeq(string(raw), "\n") {
-		if t := strings.TrimSpace(line); t != "" {
-			out = append(out, t)
+		name, t, tagged := strings.Cut(line, "\t")
+		name = strings.TrimSpace(name)
+		if name != "" && (!tagged || t == term) {
+			out = append(out, name)
 		}
 	}
 	return out
@@ -105,6 +113,9 @@ func Approve(key string) error {
 	if key == "" || slices.Contains(approved(), key) {
 		return nil
 	}
+	if strings.ContainsFunc(os.Getenv("TERM"), unicode.IsControl) {
+		return nil
+	}
 	if err := os.MkdirAll(paths.Home(), 0o755); err != nil {
 		return err
 	}
@@ -112,7 +123,7 @@ func Approve(key string) error {
 	if err != nil {
 		return err
 	}
-	_, werr := fmt.Fprintln(f, key)
+	_, werr := fmt.Fprintf(f, "%s\t%s\n", key, os.Getenv("TERM"))
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}

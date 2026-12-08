@@ -23,6 +23,14 @@ func probeMode(fd int) (func(), error) {
 	return func() { _ = unix.IoctlSetTermios(fd, termiosSet, old) }, nil
 }
 
+func saveMode(fd int) func() {
+	old, err := unix.IoctlGetTermios(fd, termiosGet)
+	if err != nil {
+		return func() {}
+	}
+	return func() { _ = unix.IoctlSetTermios(fd, termiosSet, old) }
+}
+
 func ttyRead(fd int, b []byte) (int, error) { return unix.Read(fd, b) }
 
 func ttyWrite(fd int, b []byte) error {

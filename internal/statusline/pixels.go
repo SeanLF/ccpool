@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -60,6 +61,7 @@ func pixelBarAt(now int64) barFunc {
 			_ = os.Remove(marker)
 			return dayBar(usedFrac, paceFrac, d, pal)
 		}
+		_ = os.Remove(filepath.Join(paths.Home(), "pixbar.sent"))
 		_ = os.WriteFile(marker, []byte(key+"\n"+strconv.FormatInt(now, 10)), 0o600)
 		return termimg.Placeholders(pixID, days)
 	}

@@ -163,7 +163,7 @@ func render(data map[string]any, now int64, bar barFunc) string {
 
 		if hasUsed && !(hasReset && int64(resetF) <= now) {
 
-			pctField := pct(rb.RoundToInt(used))
+			pctField := pct(rb.RoundToInt(min(max(used, 0), 1000)))
 			if used >= 100 {
 				pctField = pal.red + pctField + pal.reset
 			}
@@ -264,7 +264,7 @@ func fmtSize(v any) string {
 }
 
 func paceDelta(used, paceFrac float64) int {
-	return rb.RoundToInt(min(max(used-paceFrac*100, -1000), 1000))
+	return rb.RoundToInt(min(max(used-paceFrac*100, -999), 999))
 }
 
 func verdict(used float64, d int, reset, now int64, pal palette) string {

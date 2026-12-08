@@ -14,6 +14,8 @@ behaviour doesn't.
 - The week is 7 day cells again, each filled to one of 8 heights, so you can see how much of today's
   share is left. Empty cells you can still spend today are a dim `▁`; later days are `·`. Over pace,
   only the overage is red, and its shade deepens with how far over you are.
+- When Claude Code sends no weekly reset time, the week shows only its percentage: with no
+  reset there is no "today" to split the bar on.
 - In Rex and Ghostty, the week is drawn as a small image: exact heights, with today's column
   split at the pace line. In any other terminal, run `ccpool init --apply` once: it checks whether
   the terminal can show the image and turns it on if you confirm you see it. Terminals inside
