@@ -108,12 +108,12 @@ func intSet(str string, def map[int]bool) map[int]bool {
 	for part := range strings.SplitSeq(str, ",") {
 		part = strings.TrimSpace(part)
 		if lo, hi, ok := parseRange(part); ok {
-			for d := lo; d <= hi; d++ {
+			for d := max(lo, 0); d <= min(hi, 6); d++ {
 				out[d] = true
 			}
 			continue
 		}
-		if n, err := strconv.Atoi(part); err == nil {
+		if n, err := strconv.Atoi(part); err == nil && n >= 0 && n <= 6 {
 			out[n] = true
 		}
 	}
