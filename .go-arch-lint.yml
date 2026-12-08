@@ -73,7 +73,6 @@ deps:
   burn:
     mayDependOn:
       - rb
-      - store # known violation
   calib:
     mayDependOn:
       - env # known violation
