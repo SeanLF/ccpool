@@ -53,7 +53,7 @@ func Send(path string, msg []byte) error {
 func Placeholders(id, cols int) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "\x1b[38;5;%dm", id)
-	for c := range cols {
+	for c := range min(cols, len(marks)) {
 		b.WriteString("\U0010EEEE" + marks[0] + marks[c])
 	}
 	b.WriteString("\x1b[39m")

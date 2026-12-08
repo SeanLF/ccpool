@@ -178,7 +178,7 @@ func render(data map[string]any, now int64, bar barFunc) string {
 				}
 				wkGrp = append(wkGrp, seg)
 			} else {
-				wkGrp = append(wkGrp, pal.quiet("wk")+" "+bar(used/100.0, -1, 0, pal)+" "+pctField)
+				wkGrp = append(wkGrp, pal.quiet("wk")+" "+pctField)
 			}
 		}
 	}
@@ -237,7 +237,12 @@ func sev(text string, pct int, warn, crit int, pal palette) string {
 
 func (p palette) quiet(text string) string { return p.dim + text + p.reset }
 
-func pct(n int) string { return fmt.Sprintf("%2d%%", n) }
+func pct(n int) string {
+	if n > 999 {
+		return ">999%"
+	}
+	return fmt.Sprintf("%2d%%", n)
+}
 
 func resetIn(secs int64) string {
 	secs = max(secs, 0)

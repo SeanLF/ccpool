@@ -21,10 +21,14 @@ const (
 )
 
 var (
-	builtin    = []string{"rex", "ghostty"}
-	editorVars = []string{"NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"}
-	muxNames   = []string{"tmux", "herdr", "zellij", "screen"}
-	muxVars    = [][2]string{{"ZELLIJ", "zellij"}, {"STY", "screen"}, {"TMUX", "tmux"}, {"HERDR_SESSION", "herdr"}}
+	builtin     = []string{"rex", "ghostty"}
+	editorVars  = []string{"NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"}
+	muxNames    = []string{"tmux", "herdr", "zellij", "screen"}
+	builtinTERM = map[string][]string{
+		"rex":     {"xterm-256color"},
+		"ghostty": {"xterm-ghostty", "xterm-256color"},
+	}
+	muxVars = [][2]string{{"ZELLIJ", "zellij"}, {"STY", "screen"}, {"TMUX", "tmux"}, {"HERDR_SESSION", "herdr"}}
 )
 
 func termKey() string {
@@ -43,7 +47,18 @@ func termKey() string {
 	if os.Getenv("TERM") == "xterm-kitty" {
 		return "kitty"
 	}
+	if inherited(prog) {
+		return ""
+	}
 	return prog
+}
+
+func inherited(prog string) bool {
+	t := os.Getenv("TERM")
+	if want, ok := builtinTERM[prog]; ok && t != "" && !slices.Contains(want, t) {
+		return true
+	}
+	return os.Getenv("VTE_VERSION") != "" || os.Getenv("KONSOLE_VERSION") != ""
 }
 
 func Detect() (string, State) {

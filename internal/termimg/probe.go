@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 const (
@@ -51,12 +54,33 @@ func queryKitty(fd int) (bool, error) {
 			break
 		}
 	}
-	for {
+	drain(fd, buf)
+	return kittyReplyOK(reply), nil
+}
+
+func drain(fd int, buf []byte) {
+	for range probeTicks {
 		if n, err := ttyRead(fd, buf); err != nil || n == 0 {
-			break
+			return
 		}
 	}
-	return kittyReplyOK(reply), nil
+}
+
+func drainLate(fd int) {
+	restore, err := probeMode(fd)
+	if err != nil {
+		return
+	}
+	defer restore()
+	buf := make([]byte, 256)
+	for range lateTicks {
+		if n, err := ttyRead(fd, buf); err != nil {
+			return
+		} else if n > 0 {
+			drain(fd, buf)
+			return
+		}
+	}
 }
 
 func readAnswer(fd int) string {
@@ -91,9 +115,25 @@ func Probe(out io.Writer, id, cols int, img []byte) (bool, error) {
 	if err := ttyWrite(fd, Upload(id, cols, img)); err != nil {
 		return false, err
 	}
+	forget := func() { _ = ttyWrite(fd, fmt.Appendf(nil, "\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", id)) }
+	defer forget()
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-sig:
+			forget()
+			fmt.Fprintln(out)
+			os.Exit(130)
+		case <-done:
+		}
+	}()
+	drainLate(fd)
 	fmt.Fprintf(out, "\n    %s\n\n", Placeholders(id, cols))
 	fmt.Fprint(out, "Do you see a small bar chart just above (grey columns, one topped with red)? [y/N] ")
 	ans := readAnswer(fd)
-	_ = ttyWrite(fd, fmt.Appendf(nil, "\x1b_Ga=d,d=I,i=%d,q=2\x1b\\", id))
 	return ans == "y" || ans == "yes", nil
 }
