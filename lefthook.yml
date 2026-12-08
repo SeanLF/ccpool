@@ -1,11 +1,24 @@
-# The commit hook filters: format and vet only what is staged, and test only the staged packages.
-# Everything else runs once per tree at the merge gate (make check, from user config).
+# The commit hook filters: format and vet what is staged, and test the staged packages plus every
+# package that imports them (tests included). Everything else runs once per tree at the merge gate
+# (make check, from user config). main moves only through wt merge.
 pre-commit:
   commands:
+    main-guard:
+      run: |
+        if [ "$(git branch --show-current)" = main ]; then
+          echo "commit on a branch; main moves only through wt merge"
+          exit 1
+        fi
     gofumpt:
       glob: "*.go"
       run: go tool gofumpt -w {staged_files}
       stage_fixed: true
     vet-test:
       glob: "*.go"
-      run: pkgs=$(for f in {staged_files}; do echo "./$(dirname "$f")"; done | sort -u); go vet $pkgs && go test $pkgs
+      run: |
+        dirs=$(for f in {staged_files}; do echo "./$(dirname "$f")"; done | sort -u)
+        staged=$(go list $dirs)
+        pkgs=$(go list -f '{{.ImportPath}}{{range .Deps}} {{.}}{{end}}{{range .TestImports}} {{.}}{{end}}{{range .XTestImports}} {{.}}{{end}}' ./... |
+          awk -v want="$staged" 'BEGIN { n = split(want, w, " "); for (i = 1; i <= n; i++) s[w[i]] = 1 }
+            { for (i = 1; i <= NF; i++) if ($i in s) { print $1; break } }')
+        go vet $pkgs && go test $pkgs
