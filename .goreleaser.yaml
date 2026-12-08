@@ -29,7 +29,7 @@ builds:
     # rejects fatally at exec on some macOS builds ("Broken signature with Team ID fatal" -> SIGKILL
     # before main; v0.1.1 shipped exactly that). The script runs per built binary; it no-ops off
     # darwin and, when no identity is set (forks/local), leaves Go's ad-hoc signature. The release
-    # runner is `macos-latest` so real codesign is available. See docs/DECISIONS.md.
+    # runner is `macos-15` so real codesign is available. See docs/DECISIONS.md.
     hooks:
       post:
         - cmd: ./scripts/macos-sign.sh "{{ .Path }}" "{{ .Os }}" "{{ .Arch }}"
