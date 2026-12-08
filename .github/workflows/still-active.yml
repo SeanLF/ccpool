@@ -27,9 +27,11 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
 
@@ -39,18 +41,18 @@ jobs:
         run: go build -o ccpool .
 
       - name: Generate CycloneDX SBOM from the binary (Syft)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           file: ccpool
           format: cyclonedx-json
           output-file: sbom.json
 
       # still_active is a Ruby gem, so it needs a Ruby to install into even when auditing Go.
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1
         with:
           ruby-version: "3.4"
 
-      - uses: SeanLF/still_active-action@v0.5.0
+      - uses: SeanLF/still_active-action@03e85060785c8769c7e71de7a592719bf41813ea # v0.5.0
         with:
           version: "3.1.0" # pinned so a new still_active can't turn CI red unannounced
           sbom: sbom.json # audit the SBOM, not a (nonexistent) Gemfile
@@ -59,7 +61,7 @@ jobs:
           github-token: ${{ github.token }}
           sarif: still_active.sarif.json
 
-      - uses: github/codeql-action/upload-sarif@v4
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         if: always()
         with:
           sarif_file: still_active.sarif.json
