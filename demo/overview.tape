@@ -17,7 +17,7 @@ Show
 
 Type "# the statusline ccpool renders inside Claude Code:" Enter
 Sleep 900ms
-Type "ccpool statusline < /tmp/ccpool-demo/payload.json; echo" Enter
+Type "ccpool statusline < $CCPOOL_HOME/payload.json; echo" Enter
 Sleep 2500ms
 
 Type "# the full readout -- $ of pool left, pace, burn, working-hours runway:" Enter
