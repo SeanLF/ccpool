@@ -943,3 +943,11 @@ Claude Code statusline and judged by the user; the rejected options are listed s
 - **`time.Now()` only in main.go** (plus the corrupt-database quarantine name in store, a
   uniqueness token). `make ast` fails elsewhere; tests are exempt. `make comments` is now `make ast`,
   one ast-grep scan for both rules.
+
+## 2026-12-08: The statusline turns red at 1 point over pace, tighter than Rules.Ahead
+
+- **Decision:** the weekly bar and its `N%↑` go red at +1 point. `check`, `warn`, `run` and `status`
+  keep `Rules.Ahead` (more than the 3-point margin) for nudges and downshifts.
+- **Why:** the user's call. The bar is a glanceable early signal; the other surfaces act on it, so
+  they keep the margin that stops them from nagging. `ccpool status` can say "on pace" at +2 while
+  the bar is red; that gap is intended.

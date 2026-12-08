@@ -219,8 +219,5 @@ func vcsStamp(settings []debug.BuildSetting, commit, date string) (string, strin
 	if vcs["vcs.modified"] == "true" {
 		rev += "+dirty"
 	}
-	if t := vcs["vcs.time"]; t != "" {
-		date = t
-	}
 	return rev, date
 }

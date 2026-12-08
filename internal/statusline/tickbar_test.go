@@ -14,6 +14,8 @@ func TestTickBar(t *testing.T) {
 		{"on pace", 50, 50, "▄▄▄▄│▁▁▁"},
 		{"ahead", 55, 50, "▄▄▄▄▖▁▁▁"},
 		{"under: tick outranks a half-cell fill end", 30, 34, "▄▄│▁▁▁▁▁"},
+		{"under: tick outranks a full cell", 21.9, 24.9, "▄│▁▁▁▁▁▁"},
+		{"no reset known: no tick", 45, -100, "▄▄▄▖▁▁▁▁"},
 		{"capped", 100, 97, "▄▄▄▄▄▄▄▄"},
 		{"fresh week", 0, 1, "│▁▁▁▁▁▁▁"},
 		{"first night ahead", 8, 3, "▖▁▁▁▁▁▁▁"},
