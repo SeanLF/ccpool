@@ -142,7 +142,3 @@ func Forfeit(wk Window, now int64) float64 {
 	daysToReset := math.Max(float64(wk.Reset-now)/86400.0, 0)
 	return float64(wkLeft) - daysToReset*(100.0/7.0)
 }
-
-func BurnDown(wk Window, now int64) bool {
-	return Forfeit(wk, now) >= env.Float("CCPOOL_CHECK_BURNDOWN_FORFEIT", 15)
-}

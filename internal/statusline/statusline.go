@@ -281,7 +281,7 @@ func verdict(used float64, d int, reset, now int64, pal palette) string {
 		return ""
 	case d >= 1:
 		return pal.red + fmt.Sprintf("%d%%↑", d) + pal.reset
-	case -d >= 1 && pool.BurnDown(pool.Window{Used: used, Reset: reset}, now):
+	case -d >= 1 && pool.LoadRules().BurnDown(pool.Window{Used: used, Reset: reset}, now):
 		return pal.yellow + fmt.Sprintf("%d%%↓", -d) + pal.reset
 	case d <= -1:
 		return fmt.Sprintf("%d%%↓", -d)

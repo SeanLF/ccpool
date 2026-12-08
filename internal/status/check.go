@@ -216,7 +216,7 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 	*lines = append(*lines, fmt.Sprintf("WEEKLY   %d%% used  ·  resets in %s  (7d window)", rb.RoundToInt(used), fmtx.Dur(reset-now)))
 
 	p := pool.GetPace(used, reset, now)
-	paceWarn := p.Delta > env.Float("CCPOOL_PACE_MARGIN", 3) && p.ToReset > env.Int64("CCPOOL_COAST_SECS", 43200)
+	paceWarn := pool.LoadRules().PaceWarn(p)
 	daysLeft := math.Max(float64(reset-now)/86400.0, 0.0001)
 	remaining := math.Max(100.0-used, 0.0)
 	todayCap := clampF(math.Min(remaining, remaining/daysLeft), 0, 100)
@@ -277,7 +277,7 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool, sesSoon, paceWarn bool, now int64) string {
 	sessionFull := env.Float("CCPOOL_CHECK_SES_FULL", 92)
 	weeklyLow := env.Float("CCPOOL_CHECK_WEEKLY_LOW", 90)
-	coast := env.Int64("CCPOOL_COAST_SECS", 43200)
+	rules := pool.LoadRules()
 
 	wkLeft := 0
 	if wkOK {
@@ -297,13 +297,13 @@ func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool
 		}
 		return "SESSION-LIMITED -- " + state + rst + ". TEMPORARY: land in-flight work, then pause and resume after " +
 			"the session resets. Do NOT call the work done while " + left + " of the weekly pool remains."
-	case wkOK && wk.Used >= weeklyLow && (wk.Reset-now) <= coast:
+	case wkOK && wk.Used >= weeklyLow && (wk.Reset-now) <= rules.Coast:
 		return "COAST -- weekly is nearly spent (" + strconv.Itoa(wkLeft) + "% left) but it resets in " + fmtx.Dur(wk.Reset-now) + ". " +
 			"Unspent budget is use-it-or-lose-it, so spend the rest freely."
 	case wkOK && wk.Used >= weeklyLow:
 		return "WIND DOWN -- weekly pool is nearly spent (" + strconv.Itoa(wkLeft) + "% left). Land what's in flight, commit, and stop for the " +
 			"week. Write no docs or handover notes."
-	case wkOK && wk.Used < weeklyLow && pool.BurnDown(wk, now):
+	case wkOK && wk.Used < weeklyLow && rules.BurnDown(wk, now):
 		lost := rb.RoundToInt(pool.Forfeit(wk, now))
 		return "BURN DOWN -- " + strconv.Itoa(wkLeft) + "% unspent, reset in " + fmtx.Dur(wk.Reset-now) + "; at your ~1/7/day pace ~" + strconv.Itoa(lost) + "% " +
 			"would go UNSPENT and reset to zero (you can't bank it). If you have valuable but deferrable work -- deep " +

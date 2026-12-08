@@ -27,10 +27,6 @@ func mode() string {
 	return strings.ToLower(env.String("CCPOOL_DOWNSHIFT", "auto"))
 }
 
-func margin() float64 { return env.Float("CCPOOL_PACE_MARGIN", 3) }
-
-func coast() int64 { return env.Int64("CCPOOL_COAST_SECS", 43200) }
-
 func fiveHCap() float64 { return env.Float("CCPOOL_5H_CAP", 85) }
 
 func dmodel() string { return env.String("CCPOOL_DOWNSHIFT_MODEL", "haiku") }
@@ -63,18 +59,18 @@ func DownshiftEnv(now int64) (map[string]string, string) {
 	}
 	dm, de := dmodel(), deffort()
 	down := map[string]string{subagentModelKey: dm, effortKey: de}
-	m := margin()
+	rules := pool.LoadRules()
 
 	switch {
 
-	case fhHot && p.Delta <= m:
+	case fhHot && !rules.Ahead(p):
 		return down, fmt.Sprintf("5h at %d%% (%d%% wk%s) -> downshifting subagents to %s/%s",
 			rb.RoundToInt(fh.Used), rb.RoundToInt(wk.Used), tag, dm, de)
 
-	case p.ToReset < coast():
+	case rules.Coasting(p):
 		return map[string]string{}, fmt.Sprintf("%d%% used%s, reset in %s -> no downshift (burn it)",
 			rb.RoundToInt(wk.Used), tag, fmtx.Dur(p.ToReset))
-	case p.Delta > m:
+	case rules.Ahead(p):
 		return down, fmt.Sprintf("pace +%dpts (%d%% used%s) -> downshifting subagents to %s/%s",
 			rb.RoundToInt(p.Delta), rb.RoundToInt(wk.Used), tag, dm, de)
 	default:
