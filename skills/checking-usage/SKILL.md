@@ -9,12 +9,12 @@ Get the time and the remaining Claude budget, then act on the verdict.
 ccpool check
 ```
 
-- Obey the `VERDICT` line.
+- Read the `VERDICT` for pace. It does not raise effort, widen scope or start new work.
 - Full session window with weekly room: pause until reset. Do not stop for good.
-- Weekly pool near full: land in-flight work, then stop.
-- Asked to spend budget and under pace: push harder.
-- Exit 2 or `STALE`: do not guess. Ask for one interactive render, then rerun.
-- Weekly % is the all-models window. Sonnet and Fable caps are not in it. Before a model-heavy push, check `/status`.
+- Weekly pool near full and reset far off: land in-flight work, then stop. `COAST` (reset within 12h): keep going.
+- Only if the user asked you to spend budget, and you are under pace: push harder.
+- Exit 2 or `STALE`: report it. Do not guess.
+- Weekly % is the all-models window. Per-model caps are not in it. Say so to the user before a model-heavy push.
 - Thresholds and pace profile: `ccpool config show`.
 
 Done when you quote the VERDICT and act on it.

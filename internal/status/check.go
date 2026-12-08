@@ -338,9 +338,8 @@ func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool
 		return "COAST -- weekly is nearly spent (" + strconv.Itoa(wkLeft) + "% left) but it resets in " + fmtx.Dur(wk.Reset-now) + ". " +
 			"Unspent budget is use-it-or-lose-it, so spend the rest freely."
 	case wkOK && wk.Used >= weeklyLow:
-		return "WIND DOWN -- weekly pool is nearly spent (" + strconv.Itoa(wkLeft) + "% left). Land what's in flight and stop for the " +
-			"week. Finish the task if that's cheaper than a handover; otherwise stop at a natural boundary and " +
-			"checkpoint properly -- update docs and leave a handover note so the next session resumes cheaply."
+		return "WIND DOWN -- weekly pool is nearly spent (" + strconv.Itoa(wkLeft) + "% left). Land what's in flight, commit, and stop for the " +
+			"week. Write no docs or handover notes."
 	case wkOK && wk.Used < weeklyLow && burnDown(wk, wkLeft, now):
 		lost := rb.RoundToInt(forfeit(wk, wkLeft, now))
 		return "BURN DOWN -- " + strconv.Itoa(wkLeft) + "% unspent, reset in " + fmtx.Dur(wk.Reset-now) + "; at your ~1/7/day pace ~" + strconv.Itoa(lost) + "% " +
