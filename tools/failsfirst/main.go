@@ -67,6 +67,16 @@ func testFilesOf(cs []Change) []string {
 	return out
 }
 
+func targets(cs []Change) ([]string, bool) {
+	for _, c := range cs {
+		if isFixture(c.Path) {
+			return []string{"./..."}, true
+		}
+	}
+	tests := testFilesOf(cs)
+	return packageDirs(tests), len(tests) > 0
+}
+
 func isFixture(p string) bool {
 	return strings.HasPrefix(p, "testdata/") || strings.Contains(p, "/testdata/") || strings.HasPrefix(p, "conformance/")
 }
@@ -143,8 +153,8 @@ func probe(ctx context.Context, branch, cwd string, stderr io.Writer) (Verdict, 
 		return "", err
 	}
 	changes := kept(parseNameStatus(string(diff)))
-	tests := testFilesOf(changes)
-	if len(tests) == 0 {
+	pkgs, ok := targets(changes)
+	if !ok {
 		return NoNewTests, nil
 	}
 
@@ -178,7 +188,7 @@ func probe(ctx context.Context, branch, cwd string, stderr io.Writer) (Verdict, 
 		}
 	}
 
-	cmd := exec.CommandContext(ctx, "go", append([]string{"test", "-count=1"}, packageDirs(tests)...)...)
+	cmd := exec.CommandContext(ctx, "go", append([]string{"test", "-count=1"}, pkgs...)...)
 	cmd.Dir = wt
 	var out bytes.Buffer
 	w := io.MultiWriter(stderr, &out)
