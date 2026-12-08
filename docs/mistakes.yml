@@ -9,4 +9,6 @@
 - mistake: go mod tidy pulled an import from the gitignored scratch/ into go.mod.
 - mistake: A run card relied on an import edge go-arch-lint forbids; pre-flight never ran the lint.
 - mistake: A gate override (NO_FAILFIRST=1) was used with no reason in the commit.
+  check: 'failsfirst refuses NO_FAILFIRST=1 unless a branch commit has a reason line.'
 - mistake: A lint probe was undone with git checkout, which also reverted uncommitted work in the same file.
+- mistake: A test ran git under the commit hook's GIT_DIR, committed into the real repo and set core.bare.

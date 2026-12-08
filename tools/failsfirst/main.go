@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"syscall"
@@ -198,10 +199,6 @@ func probe(ctx context.Context, branch, cwd string, stderr io.Writer) (Verdict, 
 }
 
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	if getenv("NO_FAILFIRST") == "1" {
-		fmt.Fprintln(stdout, "fails-first: "+Skipped)
-		return 0
-	}
 	if len(args) != 1 {
 		fmt.Fprintln(stderr, "usage: go run ./tools/failsfirst BRANCH   (NO_FAILFIRST=1 skips a pure refactor)")
 		fmt.Fprintln(stdout, "fails-first: error: usage")
@@ -211,6 +208,19 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	if err != nil {
 		fmt.Fprintln(stdout, "fails-first: error:", err)
 		return 2
+	}
+	if getenv("NO_FAILFIRST") == "1" {
+		log, err := git(cwd, "log", "main.."+args[0], "--format=%B")
+		if err != nil {
+			fmt.Fprintln(stdout, "fails-first: error:", err)
+			return 2
+		}
+		if !hasReason(string(log)) {
+			fmt.Fprintf(stdout, "fails-first: error: NO_FAILFIRST=1 needs a line \"NO_FAILFIRST=1: <why>\" in a commit on %s\n", args[0])
+			return 2
+		}
+		fmt.Fprintln(stdout, "fails-first: "+Skipped)
+		return 0
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -226,5 +236,9 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	fmt.Fprintln(stdout, "fails-first: "+v)
 	return v.ExitCode()
 }
+
+var reasonLine = regexp.MustCompile(`(?m)^NO_FAILFIRST=1:[ \t]*\S`)
+
+func hasReason(log string) bool { return reasonLine.MatchString(log) }
 
 func main() { os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr)) }

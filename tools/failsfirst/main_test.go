@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
@@ -99,17 +101,65 @@ func TestExitCode(t *testing.T) {
 	}
 }
 
-func TestRunSkipsBeforeAnythingElse(t *testing.T) {
-	var out, errb bytes.Buffer
+func TestHasReason(t *testing.T) {
+	for log, want := range map[string]bool{
+		"feat: x\n\nNO_FAILFIRST=1: pure refactor\n": true,
+		"NO_FAILFIRST=1:\n":                          false,
+		"NO_FAILFIRST=1: \t\n":                       false,
+		"mentions NO_FAILFIRST=1: inline\n":          false,
+		"":                                           false,
+	} {
+		if got := hasReason(log); got != want {
+			t.Errorf("hasReason(%q) = %v, want %v", log, got, want)
+		}
+	}
+}
 
-	code := run(nil, func(k string) string {
+func isolateGit(t *testing.T) {
+	t.Helper()
+	for _, kv := range os.Environ() {
+		k, v, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(k, "GIT_") {
+			if err := os.Unsetenv(k); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Setenv(k, v) })
+		}
+	}
+}
+
+func TestRunSkipNeedsReasonInBranchCommits(t *testing.T) {
+	isolateGit(t)
+	dir := t.TempDir()
+	sh := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	sh("init", "-q", "-b", "main")
+	sh("commit", "-q", "--allow-empty", "-m", "root")
+	sh("switch", "-q", "-c", "b")
+	sh("commit", "-q", "--allow-empty", "-m", "refactor: no reason given")
+	t.Chdir(dir)
+	skip := func(k string) string {
 		if k == "NO_FAILFIRST" {
 			return "1"
 		}
 		return ""
-	}, &out, &errb)
-	if code != 0 || out.String() != "fails-first: skipped (NO_FAILFIRST=1)\n" || errb.Len() != 0 {
-		t.Errorf("code %d, stdout %q, stderr %q", code, out.String(), errb.String())
+	}
+
+	var out, errb bytes.Buffer
+	if code := run([]string{"b"}, skip, &out, &errb); code != 2 || !strings.Contains(out.String(), "needs a line") {
+		t.Errorf("without a reason: code %d, stdout %q", code, out.String())
+	}
+
+	sh("commit", "-q", "--allow-empty", "-m", "refactor: y\n\nNO_FAILFIRST=1: comments only")
+	out.Reset()
+	if code := run([]string{"b"}, skip, &out, &errb); code != 0 || out.String() != "fails-first: skipped (NO_FAILFIRST=1)\n" {
+		t.Errorf("with a reason: code %d, stdout %q", code, out.String())
 	}
 }
 
