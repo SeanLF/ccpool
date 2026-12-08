@@ -43,7 +43,7 @@ func ResolveWeekly(s *store.Store, now int64) (Weekly, bool) {
 	}
 
 	if dpp, ok := calib.DollarPerPct(s, now, false); ok {
-		if accrued, ok := calib.CostSince(s, now-age, now); ok && accrued >= 0 {
+		if accrued, ok := calib.CostSince(s, now-age, now, now); ok && accrued >= 0 {
 			res.Used = clamp(w.Used+accrued/dpp, 0, 100)
 			res.Confidence = Estimated
 			return res, true

@@ -37,7 +37,7 @@ func TestCacheFreshPaths(t *testing.T) {
 
 	const now = 1_000_000
 	seed := func(blob string) {
-		if err := s.PutKV(calibKey, []byte(blob)); err != nil {
+		if err := s.PutKV(calibKey, []byte(blob), 1700000000); err != nil {
 			t.Fatal(err)
 		}
 	}

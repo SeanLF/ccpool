@@ -1,0 +1,10 @@
+id: no-time-now
+language: go
+severity: error
+message: Take now as a parameter; main.go reads the clock once and passes it down.
+rule:
+  pattern: time.Now()
+ignores:
+  - main.go
+  - internal/store/store.go
+  - "**/*_test.go"

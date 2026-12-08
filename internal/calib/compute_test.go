@@ -32,7 +32,7 @@ func TestCachedCumulativeCostSumsCachedBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutKV(blocksKey, blob); err != nil {
+	if err := s.PutKV(blocksKey, blob, 1700000000); err != nil {
 		t.Fatal(err)
 	}
 	got, ok := CachedCumulativeCost(s)
