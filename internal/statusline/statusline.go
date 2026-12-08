@@ -310,6 +310,10 @@ func tickBar(usedFrac, paceFrac float64, ahead bool, pal palette) string {
 	tick := min(int(paceFrac*cells), cells-1)
 	for k := range cells {
 		switch halves := min(max(rb.RoundToInt((usedFrac*cells-float64(k))*2), 0), 2); {
+		case k == tick && !ahead && halves < 2:
+			// Under pace, the tick outranks a half-cell fill end: the gap is the reading, and a hidden
+			// tick looks like being on pace.
+			b.WriteString("│")
 		case halves > 0:
 			col, g := pal.fill, "▄"
 			if halves == 1 {

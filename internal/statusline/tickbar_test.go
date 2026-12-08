@@ -15,7 +15,7 @@ func TestTickBar(t *testing.T) {
 		{"under", 72, 82.7, "▄▄▄▄▄▄│▁"},
 		{"on pace", 50, 50, "▄▄▄▄│▁▁▁"},
 		{"ahead", 55, 50, "▄▄▄▄▖▁▁▁"},
-		{"fill covers the tick cell", 30, 34, "▄▄▖▁▁▁▁▁"},
+		{"under: tick outranks a half-cell fill end", 30, 34, "▄▄│▁▁▁▁▁"},
 		{"capped", 100, 97, "▄▄▄▄▄▄▄▄"},
 		{"fresh week", 0, 1, "│▁▁▁▁▁▁▁"},
 		{"first night ahead", 8, 3, "▖▁▁▁▁▁▁▁"},
