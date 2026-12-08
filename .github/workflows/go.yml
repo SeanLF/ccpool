@@ -24,17 +24,10 @@ jobs:
         with:
           go-version-file: go.mod # single source of truth for the Go version
           check-latest: true
-      # Via make so CI and `make check` stay one definition. Inlining `gofumpt -l .` here meant CI
-      # missed the Makefile's exit-status check, and passed a file that failed to parse.
-      - name: format (gofumpt)
-        run: make fmt-check
-      - name: vet
-        run: go vet ./...
-      - name: staticcheck
-        run: go tool staticcheck ./...
-      - name: govulncheck
-        run: go tool govulncheck ./...
-      - name: test
-        run: go test ./...
+      # One definition: CI runs the same `make check` the merge gate runs, so the two can't drift.
+      # Step-by-step copies here already drifted once (an inline `gofumpt -l .` passed a file that
+      # failed to parse). CI repeats the gate; it blocks nobody.
+      - name: gate (make check)
+        run: make check
       - name: build (static binary)
         run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dev/null .
