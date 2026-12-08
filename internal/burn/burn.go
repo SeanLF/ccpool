@@ -2,12 +2,6 @@ package burn
 
 import (
 	"encoding/json"
-	"os"
-	"sort"
-	"strings"
-
-	"github.com/SeanLF/ccpool/internal/rb"
-	"github.com/SeanLF/ccpool/internal/store"
 )
 
 type Entry = map[string]any
@@ -20,8 +14,6 @@ const (
 	recentSecs     = 1800.0
 	recentMinSpanH = 0.08
 	recentMinDelta = 2.0
-
-	keepSecs = 14 * 86400
 
 	resetJitter = 300.0
 )
@@ -57,83 +49,6 @@ func num(v any) (float64, bool) {
 }
 
 func tof(v any) float64 { f, _ := num(v); return f }
-
-func Read(path string, now int64) (entries []Entry, readable bool) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return []Entry{}, true
-		}
-		return nil, false
-	}
-
-	var parsed []Entry
-	anyContent := false
-	for l := range strings.SplitSeq(string(b), "\n") {
-		if strings.TrimSpace(l) != "" {
-			anyContent = true
-		}
-		if e := parse(l); e != nil {
-			parsed = append(parsed, e)
-		}
-	}
-
-	if len(parsed) == 0 && anyContent {
-		return nil, false
-	}
-
-	cutoff := now - keepSecs
-	kept := []Entry{}
-	for _, e := range parsed {
-		if t, ok := num(e["t"]); ok && int64(t) >= cutoff {
-			kept = append(kept, e)
-		}
-	}
-	sort.SliceStable(kept, func(i, j int) bool { return tof(kept[i]["t"]) < tof(kept[j]["t"]) })
-	return kept, true
-}
-
-func WeeklyEnvelope(s *store.Store, now int64) ([]Entry, store.ReadState) {
-	rows, st := s.EnvelopeWeekly(now)
-	if st != store.StateOK {
-		return nil, st
-	}
-	return envRowsToEntries(rows, "wk", "wk_reset"), store.StateOK
-}
-
-func FiveHourEnvelope(s *store.Store, now int64) ([]Entry, store.ReadState) {
-	rows, st := s.EnvelopeFiveHour(now)
-	if st != store.StateOK {
-		return nil, st
-	}
-	return envRowsToEntries(rows, "ses", "ses_reset"), store.StateOK
-}
-
-func envRowsToEntries(rows []store.EnvRow, field, resetField string) []Entry {
-	out := make([]Entry, 0, len(rows))
-	for _, r := range rows {
-		e := Entry{"t": r.T, field: r.Value}
-		if r.Reset.Valid {
-			e[resetField] = r.Reset.Int64
-		}
-		out = append(out, e)
-	}
-	return out
-}
-
-func parse(line string) Entry {
-	e := rb.ParseObject([]byte(line))
-	if e == nil {
-		return nil
-	}
-	if _, ok := num(e["t"]); !ok {
-		return nil
-	}
-	if _, ok := num(e["wk"]); !ok {
-		return nil
-	}
-	return e
-}
 
 func Envelope(entries []Entry, field, resetField string) []Entry {
 	if entries == nil {

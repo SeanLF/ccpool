@@ -52,7 +52,7 @@ func Status(now int64) []string {
 	var pr burn.Projection
 	hasPr := false
 	if sSt == store.StateOK {
-		if wkHist, st := burn.WeeklyEnvelope(s, now); st == store.StateOK {
+		if wkHist, st := weeklyEnvelope(s, now); st == store.StateOK {
 			pr, hasPr = burn.Project(wkHist)
 		}
 	}

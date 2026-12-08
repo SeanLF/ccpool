@@ -51,9 +51,9 @@ func Report(now int64) (lines []string, code int) {
 	histState := sSt
 	if sSt == store.StateOK {
 		var wkSt, sesSt store.ReadState
-		wkHist, wkSt = burn.WeeklyEnvelope(s, now)
+		wkHist, wkSt = weeklyEnvelope(s, now)
 		if sesReported {
-			sesHist, sesSt = burn.FiveHourEnvelope(s, now)
+			sesHist, sesSt = fiveHourEnvelope(s, now)
 		}
 		histState = worseState(wkSt, sesSt)
 	}
