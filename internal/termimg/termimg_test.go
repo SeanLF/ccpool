@@ -2,8 +2,12 @@ package termimg
 
 import (
 	"bytes"
+	"errors"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/SeanLF/ccpool/internal/paths"
 )
 
 func TestPixelsOK(t *testing.T) {
@@ -268,5 +272,27 @@ func TestApprovalIsBoundToTERM(t *testing.T) {
 	t.Setenv("TERM", "alacritty")
 	if _, st := Detect(); st != Untested {
 		t.Errorf("alacritty opened from wezterm = %v, want untested", st)
+	}
+}
+
+func TestApproveRefusesControlCharactersInTERM(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("TERM", "xterm\x1b")
+	if err := Approve("wezterm"); !errors.Is(err, errBadTERM) {
+		t.Fatalf("Approve = %v, want errBadTERM", err)
+	}
+	if _, err := os.Stat(paths.PixelTerminals()); !os.IsNotExist(err) {
+		t.Errorf("approvals file written: %v", err)
+	}
+}
+
+func TestUntaggedApprovalsAreIgnored(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("TERM", "xterm-256color")
+	if err := os.WriteFile(paths.PixelTerminals(), []byte("wezterm\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := approved(); len(got) != 0 {
+		t.Errorf("approved = %q, want none", got)
 	}
 }

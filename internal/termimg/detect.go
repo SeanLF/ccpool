@@ -103,7 +103,7 @@ func approved() []string {
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		name, t, tagged := strings.Cut(line, "\t")
 		name = strings.TrimSpace(name)
-		if name != "" && (!tagged || t == term) {
+		if name != "" && tagged && t == term {
 			out = append(out, name)
 		}
 	}
