@@ -1,7 +1,6 @@
 # A corrupt ~/.ccpool/ccpool.json must still fail LOUD when the user invokes `config init`
 # directly (on-demand command), but must NOT override `ccpool init`'s own exit code: init's real
-# job is hook wiring, and the config seed underneath it is a best-effort bonus (see main.go's
-# "init" case). A script checking $? after `ccpool init` needs to trust it reflects hook wiring,
+# job is hook wiring, and the config seed inside it is a best-effort bonus (see initcmd.Run). A script checking $? after `ccpool init` needs to trust it reflects hook wiring,
 # not an unrelated config-seed failure.
 env CCPOOL_CONFIG=$WORK/ccpool.json
 env CCPOOL_SETTINGS=$WORK/settings.json

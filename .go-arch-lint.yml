@@ -116,6 +116,6 @@ deps:
   run:
     mayDependOn: [env, fmtx, pool, profile, rb, report, settings, store]
   initcmd:
-    mayDependOn: [fmtx, paths, statusline, store, termimg]
+    mayDependOn: [configcmd, fmtx, paths, statusline, store, termimg]
   configcmd:
     mayDependOn: [clock, config, env, paths, rhythm]

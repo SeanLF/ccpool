@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/SeanLF/ccpool/internal/configcmd"
 	"github.com/SeanLF/ccpool/internal/fmtx"
 	"github.com/SeanLF/ccpool/internal/paths"
 	"github.com/SeanLF/ccpool/internal/statusline"
@@ -156,6 +157,7 @@ type plan struct {
 	hooksPresent       map[string]bool
 	addHooks           []string
 	skillAbsent        bool
+	config             configcmd.Plan
 }
 
 func makePlan(settings *omap, replaceStatusline bool, skillAbsent bool) plan {
@@ -187,7 +189,7 @@ func makePlan(settings *omap, replaceStatusline bool, skillAbsent bool) plan {
 
 func (pl plan) settingsChanges() bool { return pl.addStatusline || len(pl.addHooks) > 0 }
 
-func (pl plan) changes() bool { return pl.settingsChanges() || pl.skillAbsent }
+func (pl plan) changes() bool { return pl.settingsChanges() || pl.skillAbsent || pl.config.Changed }
 
 func applyPlan(settings *omap, pl plan) {
 	if pl.addStatusline {
@@ -336,10 +338,13 @@ func ljust(s string, n int) string {
 	return s
 }
 
-func renderHeader(settings, target string) string {
+func renderHeader(settings, target, config string) string {
 	hdr := "ccpool init -- wiring plan for " + settings
 	if target != settings {
 		hdr += "\n  real target: " + target + " (via symlink)"
+	}
+	if config != "" {
+		hdr += "\n  and your ccpool settings in " + config
 	}
 	return hdr
 }
@@ -375,6 +380,13 @@ func renderPlan(pl plan) string {
 			"lets an agent check your pool budget via `ccpool check`"))
 	} else if len(skillContent) > 0 {
 		lines = append(lines, mark("=", "skill "+skillName, "already installed", ""))
+	}
+	for _, e := range pl.config.Entries {
+		sym := "="
+		if e.Add {
+			sym = "+"
+		}
+		lines = append(lines, mark(sym, e.Key, e.Value, e.Why))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -448,8 +460,16 @@ func Run(args []string, now int64) error {
 		skillAbsent = err != nil
 	}
 
+	cfg, err := configcmd.MakePlan(now)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ccpool init: %v -- leaving it alone.\n", err)
+		fmt.Fprintln(os.Stderr, "Fix or move it, or run `ccpool config init --apply --force` to replace it with fresh defaults.")
+		cfg = configcmd.Plan{}
+	}
+
 	pl := makePlan(existing, replaceSL, skillAbsent)
-	fmt.Println(renderHeader(settings, target))
+	pl.config = cfg
+	fmt.Println(renderHeader(settings, target, cfg.Path))
 	fmt.Println(renderPlan(pl))
 	fmt.Println()
 	fmt.Println(ccusageLine())
@@ -498,11 +518,19 @@ func Run(args []string, now int64) error {
 	if err := installSkill(); err != nil {
 		fmt.Fprintf(os.Stderr, "ccpool init: couldn't install the %s skill: %v\n", skillName, err)
 	}
+	configSaved := false
+	if err := pl.config.Apply(); err != nil {
+		fmt.Fprintf(os.Stderr, "ccpool init: couldn't write %s: %v\n", pl.config.Path, err)
+	} else {
+		configSaved = pl.config.Changed
+	}
 
 	fmt.Println()
 	switch {
-	case !pl.settingsChanges():
+	case !pl.settingsChanges() && pl.skillAbsent:
 		fmt.Println("You're set up -- installed the " + skillName + " skill (settings.json already wired).")
+	case !pl.settingsChanges():
+		fmt.Println("You're set up (settings.json already wired).")
 	case backup != "":
 		fmt.Println("You're set up. Backup: " + backup)
 	default:
@@ -514,6 +542,9 @@ func Run(args []string, now int64) error {
 		} else {
 			fmt.Println("ccpool is now wired -- open Claude Code and it starts capturing your pool usage.")
 		}
+	}
+	if configSaved {
+		fmt.Println("Saved your settings to " + pl.config.Path)
 	}
 	preview(now)
 	return nil
