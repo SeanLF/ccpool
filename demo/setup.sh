@@ -16,6 +16,9 @@ export CCPOOL_HOME="$data"
 export CCPOOL_DB="$data/ccpool.db"
 export CCPOOL_SETTINGS="$data/settings.json" # empty -> `init` shows a full fresh-wiring diff
 export CCPOOL_SKILLS_DIR="$data/skills" # never read the real ~/.claude/skills
+# vhs inherits the recording shell's env, so run from a kitty, Ghostty or Rex pane it would print image
+# placeholders that vhs's terminal can't draw. Its terminal shows text only: record the text bar.
+export CCPOOL_PIXELS=0
 ( cd "$repo" && go build -o "$data/ccpool" . )
 export PATH="$data:$PATH"
 
