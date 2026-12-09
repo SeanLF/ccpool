@@ -1,6 +1,7 @@
 package termimg
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -109,12 +110,14 @@ func approved() []string {
 	return out
 }
 
+var errBadTERM = errors.New("TERM has control characters")
+
 func Approve(key string) error {
 	if key == "" || slices.Contains(approved(), key) {
 		return nil
 	}
 	if strings.ContainsFunc(os.Getenv("TERM"), unicode.IsControl) {
-		return nil
+		return errBadTERM
 	}
 	if err := os.MkdirAll(paths.Home(), 0o755); err != nil {
 		return err
