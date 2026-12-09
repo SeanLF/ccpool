@@ -116,6 +116,9 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 			continue
 		}
 		top := pixH - max(rb.RoundToInt(f*pixH), 2)
+		if f < 1 && k != pk {
+			rect(x0, 0, x1, top, pixTrack)
+		}
 		switch {
 		case k < pk:
 			rect(x0, top, x1, pixH, pixNeutral)
