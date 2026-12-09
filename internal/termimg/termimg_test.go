@@ -87,6 +87,7 @@ func clearEnv(t *testing.T) {
 
 func TestPixelsApprovedTerminals(t *testing.T) {
 	clearEnv(t)
+	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("TERM_PROGRAM", "herdr")
 	t.Setenv("HERDR_SESSION", "s")
 	if _, st := Detect(); st != Untested {
@@ -170,6 +171,7 @@ func TestTermKeyNamesTheInnermostLayer(t *testing.T) {
 
 func TestApprovalsKeepNamesWithSpaces(t *testing.T) {
 	clearEnv(t)
+	t.Setenv("TERM", "xterm-256color")
 	if err := Approve("my term"); err != nil {
 		t.Fatal(err)
 	}
@@ -294,5 +296,23 @@ func TestUntaggedApprovalsAreIgnored(t *testing.T) {
 	}
 	if got := approved(); len(got) != 0 {
 		t.Errorf("approved = %q, want none", got)
+	}
+}
+
+func TestApproveRefusesEmptyTERM(t *testing.T) {
+	clearEnv(t)
+	if err := Approve("wezterm"); !errors.Is(err, errBadTERM) {
+		t.Fatalf("Approve = %v, want errBadTERM", err)
+	}
+}
+
+func TestApprovalToleratesCRLF(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("TERM", "xterm-256color")
+	if err := os.WriteFile(paths.PixelTerminals(), []byte("wezterm\txterm-256color\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := approved(); len(got) != 1 || got[0] != "wezterm" {
+		t.Errorf("approved = %q, want [wezterm]", got)
 	}
 }

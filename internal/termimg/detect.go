@@ -103,21 +103,21 @@ func approved() []string {
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		name, t, tagged := strings.Cut(line, "\t")
 		name = strings.TrimSpace(name)
-		if name != "" && tagged && t == term {
+		if name != "" && tagged && term != "" && strings.TrimSpace(t) == term {
 			out = append(out, name)
 		}
 	}
 	return out
 }
 
-var errBadTERM = errors.New("TERM has control characters")
+var errBadTERM = errors.New("TERM is empty or has control characters")
 
 func Approve(key string) error {
+	if t := os.Getenv("TERM"); t == "" || strings.ContainsFunc(t, unicode.IsControl) {
+		return errBadTERM
+	}
 	if key == "" || slices.Contains(approved(), key) {
 		return nil
-	}
-	if strings.ContainsFunc(os.Getenv("TERM"), unicode.IsControl) {
-		return errBadTERM
 	}
 	if err := os.MkdirAll(paths.Home(), 0o755); err != nil {
 		return err
