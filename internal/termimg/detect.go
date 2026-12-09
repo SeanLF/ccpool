@@ -98,7 +98,7 @@ func approved() []string {
 	if err != nil {
 		return nil
 	}
-	term := os.Getenv("TERM")
+	term := strings.TrimSpace(os.Getenv("TERM"))
 	var out []string
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		name, t, tagged := strings.Cut(line, "\t")
@@ -112,11 +112,21 @@ func approved() []string {
 
 var errBadTERM = errors.New("TERM is empty or has control characters")
 
-func Approve(key string) error {
-	if t := os.Getenv("TERM"); t == "" || strings.ContainsFunc(t, unicode.IsControl) {
+func CanApprove() error {
+	if t := strings.TrimSpace(os.Getenv("TERM")); t == "" || strings.ContainsFunc(t, unicode.IsControl) {
 		return errBadTERM
 	}
-	if key == "" || slices.Contains(approved(), key) {
+	return nil
+}
+
+func Approve(key string) error {
+	if key == "" {
+		return nil
+	}
+	if err := CanApprove(); err != nil {
+		return err
+	}
+	if slices.Contains(approved(), key) {
 		return nil
 	}
 	if err := os.MkdirAll(paths.Home(), 0o755); err != nil {
@@ -126,7 +136,7 @@ func Approve(key string) error {
 	if err != nil {
 		return err
 	}
-	_, werr := fmt.Fprintf(f, "%s\t%s\n", key, os.Getenv("TERM"))
+	_, werr := fmt.Fprintf(f, "%s\t%s\n", key, strings.TrimSpace(os.Getenv("TERM")))
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
