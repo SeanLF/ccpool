@@ -192,16 +192,13 @@ func (pl plan) settingsChanges() bool { return pl.addStatusline || len(pl.addHoo
 func (pl plan) changes() bool { return pl.settingsChanges() || pl.skillAbsent || pl.config.Changed }
 
 func settingsNote(pl plan) string {
-	if pl.settingsChanges() {
-		return ""
-	}
 	switch {
-	case pl.composeHost:
+	case pl.composeHost && !pl.settingsChanges():
 		return "settings.json is already fine -- just add the widget above and ccpool renders in your line."
 	case pl.conflict:
-		return "Your warn hooks are wired, but the statusLine points at a non-ccpool command, so\n" +
-			"ccpool can't capture rate_limits. Re-run `ccpool init --apply --replace-statusline`\n" +
-			"to take it over (your current one is backed up first)."
+		return "The statusLine points at a non-ccpool command, so ccpool can't capture rate_limits.\n" +
+			"Run `ccpool init --apply --replace-statusline` to take it over (your current one is\n" +
+			"backed up first)."
 	}
 	return ""
 }
@@ -513,9 +510,12 @@ func Run(args []string, now int64) error {
 			fmt.Println()
 		}
 		fmt.Println("This is a DRY RUN -- nothing was written.")
-		if pl.settingsChanges() {
+		switch {
+		case pl.conflict && !pl.composeHost:
+			fmt.Println("`ccpool init --apply` applies the rest but leaves the statusLine as it is.")
+		case pl.settingsChanges():
 			fmt.Println("Run `ccpool init --apply` to apply it (a timestamped backup is taken first).")
-		} else {
+		default:
 			fmt.Println("Run `ccpool init --apply` to apply it.")
 		}
 		return nil
@@ -533,7 +533,9 @@ func Run(args []string, now int64) error {
 			return err
 		}
 	}
+	skillInstalled := true
 	if err := installSkill(); err != nil {
+		skillInstalled = false
 		fmt.Fprintf(os.Stderr, "ccpool init: couldn't install the %s skill: %v\n", skillName, err)
 	}
 	configSaved := false
@@ -545,26 +547,27 @@ func Run(args []string, now int64) error {
 
 	fmt.Println()
 	switch {
-	case note != "":
-		fmt.Println(note)
-	case !pl.settingsChanges() && pl.skillAbsent:
-		fmt.Println("You're set up -- installed the " + skillName + " skill (settings.json already wired).")
 	case !pl.settingsChanges():
-		fmt.Println("You're set up (settings.json already wired).")
 	case backup != "":
-		fmt.Println("You're set up. Backup: " + backup)
+		fmt.Println("Wired settings.json. Backup: " + backup)
 	default:
-		fmt.Println("You're set up. (no prior settings to back up)")
+		fmt.Println("Wired settings.json. (no prior settings to back up)")
 	}
-	if pl.settingsChanges() {
-		if pl.composeHost {
-			fmt.Println("warn hooks wired. Add the ccstatusline widget above and ccpool renders inside your line.")
-		} else {
-			fmt.Println("ccpool is now wired -- open Claude Code and it starts capturing your pool usage.")
-		}
+	if pl.skillAbsent && skillInstalled {
+		fmt.Println("Installed the " + skillName + " skill.")
 	}
 	if configSaved {
 		fmt.Println("Saved your settings to " + pl.config.Path)
+	}
+	switch {
+	case note != "":
+		fmt.Println(note)
+	case pl.composeHost:
+		fmt.Println("warn hooks wired. Add the ccstatusline widget above and ccpool renders inside your line.")
+	case pl.settingsChanges():
+		fmt.Println("You're set up: open Claude Code and it starts capturing your pool usage.")
+	default:
+		fmt.Println("You're set up (settings.json already wired).")
 	}
 	preview(now)
 	return nil
