@@ -27,10 +27,10 @@ only local data and delegates every dollar to ccusage: **complementary to ccusag
 
 ```console
 $ ccpool status
-Weekly pool  ·  45% used  ·  ~$1,430 left of ~$2,600 (API-equiv)  ·  resets Sat 12-12 06:47 (3d 10h)
-Pace         ·  6 pts under pace (51% of the week elapsed) -- banked headroom
-Burn         ·  ~0.6%/h -> hits cap in ~3.8d; resets first (in 3.4d) -- you're clear
-Runway       ·  lasts past the reset in 3d 10h
+Weekly pool  ·  45% used  ·  ~$1,430 of ~$2,600 left at API prices  ·  resets Sat 12-12 06:47, in 3d 10h
+Pace         ·  6 points under pace (pace is 51% now, 24/7)
+Rate         ·  ~0.6% an hour. Non-stop at this rate, the pool lasts until the reset.
+Runway       ·  at your usual rate, the pool lasts until the reset in 3d 10h
 ```
 
 ![The weekly bar in six cases: fresh week, under pace, on pace, ahead of pace, far ahead into the next days, and the pool used up](demo/cases.png)
@@ -173,12 +173,12 @@ data     fresh (0s ago)
 
 SESSION  12% used  ·  resets in 1h 38m  (5h window)
 WEEKLY   45% used  ·  resets in 3d 10h  (7d window)
-         51% of week elapsed, 6 points under even-burn pace
-         even spend: ~16%/day to reset
-         burn: ~0.6%/h non-stop stays under the cap
-         runway: lasts past the reset in 3d 10h
+         pace: 51% now, 24/7. You are 6 points under.
+         to use the rest evenly: ~16% a day until the reset
+         rate: ~0.6% an hour. Non-stop at this rate, the pool lasts until the reset.
+         runway: at your usual rate, the pool lasts until the reset in 3d 10h
 
-VERDICT  KEEP GOING -- 55% weekly left, session has room.
+VERDICT  KEEP GOING -- 55% of the weekly pool is left and the session has room.
 ```
 
 **`ccpool run -- <cmd>`** runs `<cmd>`, **downshifting subagent model/effort** when you're burning
@@ -192,9 +192,8 @@ expensive-model turns that did trivial work (candidates to downshift).
 mid-turn when it's over pace, near the 5h cap, or near context auto-compaction.
 
 **`ccpool rhythm`** (read-only) reads your last 30d of transcripts in the *current* machine's local
-time and measures rhythm strength `R`. High `R` (a sharp day/night rhythm) suggests a concrete
-`CCPOOL_WAKE_HOURS` / `CCPOOL_WORK_DAYS`; low `R` (continuous loops fill the clock) says stick with
-`even`. A suggester, never an auto-applier.
+time and says which pace fits you: your work days and hours if you use Claude Code in set hours,
+or 24/7 if your use spreads across the day. It changes nothing; `ccpool config init` saves the pace.
 
 Run `ccpool <command> --help` for details on any command.
 

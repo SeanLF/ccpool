@@ -233,12 +233,6 @@ func TestPaceLabelNamesDaysAndHours(t *testing.T) {
 			t.Errorf("%s: paceLabel = %q, want %q", c.name, got, c.want)
 		}
 	}
-	if got := daysLabel("1,3-4"); got != "Mon, Wed-Thu" {
-		t.Errorf("daysLabel(1,3-4) = %q, want %q", got, "Mon, Wed-Thu")
-	}
-	if got := daysLabel("9"); got != "9" {
-		t.Errorf("daysLabel(9) = %q, want the raw value back", got)
-	}
 }
 
 func TestMakePlanKeepsExistingSettings(t *testing.T) {

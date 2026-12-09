@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -294,15 +295,48 @@ func Suggestion(r float64, hours [24]int, wdays [7]int) string {
 	profile, workDays, wakeHours := Detect(r, hours, wdays)
 	if profile == "even" {
 		if r < rStrong() {
-			return "CCPOOL_PACE_PROFILE=even   (R too low for a schedule to help)"
+			return "Your use spreads across the whole day, so a 24/7 pace fits you."
 		}
-		return "CCPOOL_PACE_PROFILE=even   (strong, but the rhythm straddles midnight -- no clean day-window)"
+		return "Your work hours cross midnight. A pace can only use hours inside one day, so a 24/7 pace fits you."
 	}
-	parts := []string{"CCPOOL_WAKE_HOURS=" + wakeHours}
+	days := "every day"
 	if workDays != "" {
-		parts = append(parts, "CCPOOL_WORK_DAYS="+workDays)
+		days = DaysLabel(workDays)
 	}
-	return strings.Join(parts, " ") + "   (strong rhythm -- pace to it)"
+	return "You use Claude Code in set hours, so a pace to those hours fits you: " + days + ", " + HoursLabel(wakeHours) + "."
+}
+
+var dayNames = [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+
+func DaysLabel(s string) string {
+	parts := strings.Split(s, ",")
+	for i, part := range parts {
+		lo, hi, isRange := strings.Cut(strings.TrimSpace(part), "-")
+		a, errA := strconv.Atoi(lo)
+		if errA != nil || a < 0 || a > 6 {
+			return s
+		}
+		parts[i] = dayNames[a]
+		if isRange {
+			b, errB := strconv.Atoi(hi)
+			if errB != nil || b < 0 || b > 6 {
+				return s
+			}
+			parts[i] += "-" + dayNames[b]
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func HoursLabel(s string) string {
+	lo, hi, ok := strings.Cut(s, "-")
+	a, errA := strconv.Atoi(strings.TrimSpace(lo))
+	b, errB := strconv.Atoi(strings.TrimSpace(hi))
+	if !ok || errA != nil || errB != nil || a < 0 || b > 24 || a >= b {
+		return s
+	}
+	end := clock.Hour(b % 24)
+	return clock.Hour(a) + "-" + end
 }
 
 type Reading struct {
@@ -334,7 +368,7 @@ func Report(now int64) (lines []string) {
 	win := window()
 	d := scan(now)
 	if d.n == 0 {
-		return []string{fmt.Sprintf("rhythm: no transcript activity in the last %dd -- nothing to read.", win)}
+		return []string{fmt.Sprintf("rhythm: no Claude Code use in the last %dd, so there is nothing to read yet.", win)}
 	}
 
 	r, n := circ(d.hours)
@@ -343,17 +377,12 @@ func Report(now int64) (lines []string) {
 	_, offSec := time.Unix(now, 0).In(time.Local).Zone()
 	off := fmt.Sprintf("UTC%+d", floorDiv(offSec, 3600))
 
-	headline := "weak/continuous rhythm -- your loops fill the clock"
-	if r >= rStrong() {
-		headline = "strong day/night rhythm"
-	}
-
 	return []string{
 		fmt.Sprintf("rhythm (last %dd · %s messages · local %s)", win, Compact(n), off),
-		fmt.Sprintf("  %s  (R=%.2f)", headline, r),
-		"  activity  " + spark(d.hours) + "  midnight -> midnight",
-		fmt.Sprintf("  busiest %s · quietest %s · active ~%dh/day", clock.Hour(busiest), clock.Hour(quietest), len(active(d.hours[:]))),
-		"  suggested: " + Suggestion(r, d.hours, d.wdays),
+		"  activity  " + spark(d.hours) + "  midnight to midnight",
+		fmt.Sprintf("  busiest %s · quietest %s · active ~%dh a day", clock.Hour(busiest), clock.Hour(quietest), len(active(d.hours[:]))),
+		"  " + Suggestion(r, d.hours, d.wdays),
+		"  `ccpool config init` shows the pace it saves.",
 	}
 }
 

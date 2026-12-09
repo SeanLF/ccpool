@@ -1,5 +1,5 @@
 rhythm (last 30d · 560 messages · local UTC+0)
-  strong day/night rhythm  (R=0.96)
-  activity               ████         midnight -> midnight
-  busiest 13:00 · quietest 00:00 · active ~4h/day
-  suggested: CCPOOL_WAKE_HOURS=13-17   (strong rhythm -- pace to it)
+  activity               ████         midnight to midnight
+  busiest 13:00 · quietest 00:00 · active ~4h a day
+  You use Claude Code in set hours, so a pace to those hours fits you: every day, 13:00-17:00.
+  `ccpool config init` shows the pace it saves.

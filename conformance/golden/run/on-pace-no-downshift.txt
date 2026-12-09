@@ -1,2 +1,2 @@
-50% used, on pace (~50% of the week elapsed) -> no downshift
+50% used, on pace (pace is 50% now, 24/7) -> no downshift
 {}

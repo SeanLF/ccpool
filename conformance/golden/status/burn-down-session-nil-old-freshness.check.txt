@@ -2,9 +2,9 @@
 time     2024-07-03 09:46 UTC (Wed)
 data     0h 5m old
 
-SESSION  (no live 5h window across sessions -- all snapshots predate the last reset)
+SESSION  (no current 5h window: every update is from before the last reset)
 WEEKLY   20% used  ·  resets in 1d 0h  (7d window)
-         86% of week elapsed, 66 points under even-burn pace
-         even spend: ~80%/day to reset
+         pace: 86% now, 24/7. You are 66 points under.
+         to use the rest evenly: ~80% a day until the reset
 
-VERDICT  BURN DOWN -- 80% weekly left, resets in 1d 0h; ~66% goes unspent at this pace. Spend it on deferrable work.
+VERDICT  BURN DOWN -- 80% of the weekly pool is left and resets in 1d 0h. At this rate, ~66% is not used before the reset. Use it on work that can wait.

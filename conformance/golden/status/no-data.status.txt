@@ -1,2 +1,1 @@
-weekly pool: no data yet. Wire `ccpool statusline` as your Claude Code
-statusLine command (settings.json) so it can capture rate_limits, then use CC once.
+No weekly pool data yet. Run `ccpool init --apply`, then use Claude Code once.

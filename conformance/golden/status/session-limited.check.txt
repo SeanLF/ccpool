@@ -4,7 +4,7 @@ data     fresh (10s ago)
 
 SESSION  95% used  ·  resets in 1h 0m  (5h window)
 WEEKLY   40% used  ·  resets in 3d 0h  (7d window)
-         57% of week elapsed, 17 points under even-burn pace
-         even spend: ~20%/day to reset
+         pace: 57% now, 24/7. You are 17 points under.
+         to use the rest evenly: ~20% a day until the reset
 
-VERDICT  SESSION-LIMITED -- 5h window almost full, resets in 1h 0m. Land in-flight work, pause, resume after; 60% weekly left, so not done.
+VERDICT  SESSION-LIMITED -- the 5h window is almost full and resets in 1h 0m. Finish the current step, then pause until the reset. 60% of the weekly pool is left, so do not stop for good.

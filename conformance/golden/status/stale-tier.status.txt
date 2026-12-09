@@ -1,2 +1,2 @@
-Weekly pool  ·  40% used  ·  ~$300 left of ~$500 (API-equiv)  ·  resets Sat 07-06 09:46 (3d 0h)  ·  ⚠ stale: snapshot 0h 33m old, may be behind (open Claude Code)
-Pace         ·  17 pts under pace (57% of the week elapsed) -- banked headroom
+Weekly pool  ·  40% used  ·  ~$300 of ~$500 left at API prices  ·  resets Sat 07-06 09:46, in 3d 0h  ·  ⚠ last update 0h 33m ago, can be out of date. Open Claude Code to update it.
+Pace         ·  17 points under pace (pace is 57% now, 24/7)

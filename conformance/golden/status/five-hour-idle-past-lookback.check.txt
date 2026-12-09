@@ -1,10 +1,10 @@
 0
 time     2024-07-03 09:46 UTC (Wed)
-data     STALE -- 8h 20m old; the statusline isn't rendering, so the budget may have moved.
+data     STALE -- 8h 20m old. The statusline does not update, so the budget can be different now.
 
-SESSION  (no live 5h window across sessions -- all snapshots predate the last reset)
+SESSION  (no current 5h window: every update is from before the last reset)
 WEEKLY   40% used  ·  resets in 3d 11h  (7d window)
-         50% of week elapsed, 10 points under even-burn pace
-         even spend: ~17%/day to reset
+         pace: 50% now, 24/7. You are 10 points under.
+         to use the rest evenly: ~17% a day until the reset
 
-VERDICT  KEEP GOING -- 60% weekly left, session unknown.
+VERDICT  KEEP GOING -- 60% of the weekly pool is left and the session is unknown.

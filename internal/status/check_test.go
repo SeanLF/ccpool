@@ -38,7 +38,7 @@ func TestRecoveryNudgeCheckDoesNotConsumeStatusClears(t *testing.T) {
 	}
 
 	sj := strings.Join(Status(1720000000), "\n")
-	if !strings.Contains(sj, "history rows restored") || strings.Contains(sj, "no data yet. Wire") {
+	if !strings.Contains(sj, "history rows restored") || strings.Contains(sj, "No weekly pool data yet") {
 		t.Fatalf("status should show the full recovery detail:\n%s", sj)
 	}
 
@@ -58,10 +58,10 @@ func TestStatusUnreadableStoreIsNotFreshInstall(t *testing.T) {
 	t.Setenv("CCPOOL_CONFIG", filepath.Join(dir, "no-config.json"))
 
 	joined := strings.Join(Status(1720000000), "\n")
-	if strings.Contains(joined, "no data yet") || strings.Contains(joined, "Wire `ccpool") {
+	if strings.Contains(joined, "No weekly pool data yet") {
 		t.Errorf("unreadable store showed the fresh-install message:\n%s", joined)
 	}
-	if !strings.Contains(joined, "unreadable") {
+	if !strings.Contains(joined, "usage database") {
 		t.Errorf("unreadable store not named in output:\n%s", joined)
 	}
 }
@@ -71,9 +71,9 @@ func TestAbsentOrCorrupt(t *testing.T) {
 		st   store.ReadState
 		want string
 	}{
-		{store.StateOK, "No usage snapshots yet"},
-		{store.StateTransient, "temporarily unreadable"},
-		{store.StateCorrupt, "unreadable (corrupt)"},
+		{store.StateOK, "No usage updates yet"},
+		{store.StateTransient, "busy or out of reach"},
+		{store.StateCorrupt, "database is corrupt"},
 	}
 	for _, c := range cases {
 		if got := absentOrCorrupt(c.st); !strings.Contains(got, c.want) {
@@ -89,8 +89,8 @@ func TestWeeklyLinesHistStateBurnMessage(t *testing.T) {
 		st   store.ReadState
 		want string
 	}{
-		{store.StateCorrupt, "history unreadable"},
-		{store.StateTransient, "history read failed"},
+		{store.StateCorrupt, "history is unreadable"},
+		{store.StateTransient, "could not read the history"},
 		{store.StateOK, ""},
 	}
 	for _, c := range cases {
@@ -98,7 +98,7 @@ func TestWeeklyLinesHistStateBurnMessage(t *testing.T) {
 		weeklyLines(&lines, wk, true, nil, c.st, now)
 		joined := strings.Join(lines, "\n")
 		if c.want == "" {
-			if strings.Contains(joined, "burn:") {
+			if strings.Contains(joined, "rate:") {
 				t.Errorf("histState=%v: unexpected burn line in %q", c.st, joined)
 			}
 			continue
