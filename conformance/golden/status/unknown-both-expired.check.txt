@@ -2,7 +2,7 @@
 time     2024-07-03 09:46 UTC (Wed)
 data     fresh (10s ago)
 
-SESSION  (no live 5h window across sessions -- all snapshots predate the last reset)
-WEEKLY   (no live 7d window across sessions -- snapshots missing or stale)
+SESSION  (no current 5h window: every update is from before the last reset)
+WEEKLY   (no current 7d window: updates are missing or out of date)
 
-VERDICT  UNKNOWN -- no live budget data. Re-render the statusline; don't guess.
+VERDICT  UNKNOWN -- no current budget data. Open a Claude Code window so the statusline updates. Do not guess.

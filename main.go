@@ -177,7 +177,7 @@ Commands:
   config show        effective value of every setting + which layer supplied it (env/file/default).
   config init        (re-)seed ~/.ccpool/ccpool.json from your detected rhythm; dry-run by default,
                      --apply writes, --force re-detects and overwrites instead of fill-missing-only.
-  status             % used, ~$ API-equiv left, and pace vs how far through the week you are.
+  status             % used, ~$ left at API prices, and pace vs how far through the week you are.
   check              time + budget + a keep-going/stop VERDICT, for long or autonomous loops.
   rhythm             your circadian work rhythm + a suggested pace profile (read-only).
   run -- <cmd...>    run <cmd>, downshifting subagent model/effort when you're ahead of pace.

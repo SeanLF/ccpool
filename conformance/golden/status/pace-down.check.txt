@@ -4,7 +4,7 @@ data     fresh (10s ago)
 
 SESSION  30% used  ·  resets in 1h 0m  (5h window)
 WEEKLY   70% used  ·  resets in 5d 0h  (7d window)
-         29% of week elapsed, 41 points ahead of even-burn pace
-         even spend: ~6%/day to reset
+         pace: 29% now, 24/7. You are 41 points ahead.
+         to use the rest evenly: ~6% a day until the reset
 
-VERDICT  PACE DOWN -- 30% weekly left, ahead of pace. Finish what's in flight before a big new thread.
+VERDICT  PACE DOWN -- 30% of the weekly pool is left and you are ahead of pace. Finish the current task before you start a large new one.

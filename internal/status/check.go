@@ -130,15 +130,15 @@ func latestQuarantine() string {
 func absentOrCorrupt(st store.ReadState) string {
 	switch st {
 	case store.StateTransient:
-		return "Usage data is temporarily unreadable -- the database is busy or unreachable. Treat budget as\n" +
-			"unknown; don't guess. This is usually transient; re-run in a moment."
+		return "The usage database is busy or out of reach, so the budget is unknown. Do not guess it.\n" +
+			"Run this again in a moment."
 	case store.StateCorrupt:
-		return "The usage database is unreadable (corrupt). Treat budget as unknown; don't guess. A fresh\n" +
-			"statusline render rebuilds it; re-run once an interactive window has redrawn."
+		return "The usage database is corrupt, so the budget is unknown. Do not guess it. The next\n" +
+			"statusline update rebuilds it: run this again after a Claude Code window redraws."
 	default:
-		return "No usage snapshots yet. The statusline writes one per session on every render, so this is\n" +
-			"empty only if no interactive Claude Code window has drawn on this machine recently (e.g. a\n" +
-			"pure background job with no TUI). Open/refresh an interactive window, then re-run. Don't guess."
+		return "No usage updates yet. The statusline records one each time a Claude Code window draws it,\n" +
+			"and a background job with no window does not. Open or refresh a Claude Code window, then run\n" +
+			"this again. Do not guess the budget."
 	}
 }
 
@@ -152,7 +152,7 @@ func cutoverGuard(s *store.Store) (string, bool) {
 	}
 	if fi, err := os.Stat(paths.History()); err == nil && fi.Size() > 0 {
 		return "history  ·  " + paths.History() + " has rows but the database is empty --\n" +
-			"         run the one-off importer to restore weekly burn/runway", true
+			"         run the one-off importer to restore the weekly rate and runway", true
 	}
 	return "", false
 }
@@ -177,7 +177,7 @@ func freshness(age int64, ageOK bool) string {
 	if age <= env.Int64("CCPOOL_CHECK_STALE_SECS", 900) {
 		return fmtx.Dur(age) + " old"
 	}
-	return "STALE -- " + fmtx.Dur(age) + " old; the statusline isn't rendering, so the budget may have moved."
+	return "STALE -- " + fmtx.Dur(age) + " old. The statusline does not update, so the budget can be different now."
 }
 
 func sessionLines(lines *[]string, ses pool.Window, sesOK, sesReported bool, sesHist []burn.Entry, now int64) bool {
@@ -185,7 +185,7 @@ func sessionLines(lines *[]string, ses pool.Window, sesOK, sesReported bool, ses
 		return false
 	}
 	if !sesOK {
-		*lines = append(*lines, "SESSION  (no live 5h window across sessions -- all snapshots predate the last reset)")
+		*lines = append(*lines, "SESSION  (no current 5h window: every update is from before the last reset)")
 		return false
 	}
 	*lines = append(*lines, fmt.Sprintf("SESSION  %d%% used  ·  resets in %s  (5h window)", rb.RoundToInt(ses.Used), fmtx.Dur(ses.Reset-now)))
@@ -195,21 +195,21 @@ func sessionLines(lines *[]string, ses pool.Window, sesOK, sesReported bool, ses
 		return false
 	}
 	capIn := sp.HoursToCap * 3600
-	rate := fmt.Sprintf("%.1f%%/h", sp.RatePerH)
+	rate := fmt.Sprintf("%.1f%% an hour", sp.RatePerH)
 	if sp.RatePerH >= 60 {
-		rate = fmt.Sprintf("%.1f%%/min", sp.RatePerH/60.0)
+		rate = fmt.Sprintf("%.1f%% a minute", sp.RatePerH/60.0)
 	}
 	if float64(ses.Reset-now) <= capIn {
-		*lines = append(*lines, fmt.Sprintf("         burn: ~%s, the window resets first (in %s)", rate, fmtx.Dur(ses.Reset-now)))
+		*lines = append(*lines, fmt.Sprintf("         rate: ~%s. The window resets in %s, before the limit.", rate, fmtx.Dur(ses.Reset-now)))
 		return false
 	}
-	*lines = append(*lines, fmt.Sprintf("         burn: ~%s hits the 5h cap in ~%s", rate, fmtx.Dur(int64(capIn))))
+	*lines = append(*lines, fmt.Sprintf("         rate: ~%s. You reach the 5h limit in ~%s.", rate, fmtx.Dur(int64(capIn))))
 	return capIn <= float64(env.Int64("CCPOOL_CHECK_SES_SOON_SECS", 900))
 }
 
 func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry, histState store.ReadState, now int64) bool {
 	if !wkOK {
-		*lines = append(*lines, "WEEKLY   (no live 7d window across sessions -- snapshots missing or stale)")
+		*lines = append(*lines, "WEEKLY   (no current 7d window: updates are missing or out of date)")
 		return false
 	}
 	used, reset := wk.Used, wk.Reset
@@ -221,47 +221,42 @@ func weeklyLines(lines *[]string, wk pool.Window, wkOK bool, wkHist []burn.Entry
 	daysLeft := math.Max(float64(reset-now)/86400.0, 0.0001)
 	remaining := math.Max(100.0-used, 0.0)
 	todayCap := clampF(math.Min(remaining, remaining/daysLeft), 0, 100)
-	even := prof.Uniform()
-	word := "your work-rhythm pace"
-	if even {
-		word = "even-burn pace"
+	frame := "24/7"
+	if !prof.Uniform() {
+		frame = "in your work hours"
 	}
 
 	var note string
 	switch {
 	case math.Abs(p.Delta) < 2:
-		note = "on " + word
+		note = "You are on pace"
 	case p.Delta > 0:
-		note = fmt.Sprintf("%d points ahead of %s", rb.RoundToInt(p.Delta), word)
+		note = fmt.Sprintf("You are %d points ahead", rb.RoundToInt(p.Delta))
 	default:
-		note = fmt.Sprintf("%d points under %s", rb.RoundToInt(-p.Delta), word)
+		note = fmt.Sprintf("You are %d points under", rb.RoundToInt(-p.Delta))
 	}
-	label := "of " + word
-	if even {
-		label = "of week elapsed"
-	}
-	*lines = append(*lines, fmt.Sprintf("         %d%% %s, %s", rb.RoundToInt(p.ElapsedPct), label, note))
-	*lines = append(*lines, fmt.Sprintf("         even spend: ~%d%%/day to reset", rb.RoundToInt(todayCap)))
+	*lines = append(*lines, fmt.Sprintf("         pace: %d%% now, %s. %s.", rb.RoundToInt(p.ElapsedPct), frame, note))
+	*lines = append(*lines, fmt.Sprintf("         to use the rest evenly: ~%d%% a day until the reset", rb.RoundToInt(todayCap)))
 
 	proj, hasProj := burn.Project(wkHist)
 	if hasProj {
 		secsToCap := proj.HoursToCap * 3600
 		if secsToCap >= float64(reset-now) {
-			*lines = append(*lines, fmt.Sprintf("         burn: ~%.1f%%/h non-stop stays under the cap", proj.BurnPerH))
+			*lines = append(*lines, fmt.Sprintf("         rate: ~%.1f%% an hour. Non-stop at this rate, the pool lasts until the reset.", proj.BurnPerH))
 		} else {
 			idle := float64(reset-now) - secsToCap
-			tail := "just before reset"
+			tail := "just before the reset"
 			if idle > env.Float("CCPOOL_CHECK_IDLE_WARN_H", 24)*3600 {
-				tail = fmtx.Dur(int64(idle)) + " before reset"
+				tail = fmtx.Dur(int64(idle)) + " before the reset"
 			}
-			*lines = append(*lines, fmt.Sprintf("         burn: ~%.1f%%/h non-stop hits the cap in ~%s, %s", proj.BurnPerH, fmtx.Dur(int64(secsToCap)), tail))
+			*lines = append(*lines, fmt.Sprintf("         rate: ~%.1f%% an hour. Non-stop at this rate, you reach the limit in ~%s, %s.", proj.BurnPerH, fmtx.Dur(int64(secsToCap)), tail))
 		}
 	} else {
 		switch histState {
 		case store.StateCorrupt:
-			*lines = append(*lines, "         burn: history unreadable, no projection")
+			*lines = append(*lines, "         rate: the history is unreadable, so there is no estimate")
 		case store.StateTransient:
-			*lines = append(*lines, "         burn: history read failed, retry")
+			*lines = append(*lines, "         rate: could not read the history. Run this again.")
 		}
 	}
 	if r, ok := runway.Estimate(settings.Runway(), prof, used, reset, proj, hasProj, now); ok {
@@ -282,42 +277,42 @@ func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool
 
 	switch {
 	case sesOK && (ses.Used >= sessionFull || sesSoon) && (!wkOK || wk.Used < weeklyLow):
-		left := "budget"
+		left := "The weekly pool has room"
 		if wkOK {
-			left = strconv.Itoa(wkLeft) + "%"
+			left = strconv.Itoa(wkLeft) + "% of the weekly pool is left"
 		}
-		state := "5h cap soon"
+		state := "you reach the 5h limit soon"
 		if ses.Used >= sessionFull {
-			state = "5h window almost full"
+			state = "the 5h window is almost full"
 		}
-		return "SESSION-LIMITED -- " + state + ", resets in " + fmtx.Dur(ses.Reset-now) + ". Land in-flight work, pause, resume after; " +
-			left + " weekly left, so not done."
+		return "SESSION-LIMITED -- " + state + " and resets in " + fmtx.Dur(ses.Reset-now) + ". Finish the current step, then pause until the reset. " +
+			left + ", so do not stop for good."
 	case wkOK && wk.Used >= weeklyLow && (wk.Reset-now) <= rules.Coast:
-		return "COAST -- " + strconv.Itoa(wkLeft) + "% weekly left, resets in " + fmtx.Dur(wk.Reset-now) + ". Spend it."
+		return "COAST -- " + strconv.Itoa(wkLeft) + "% of the weekly pool is left and resets in " + fmtx.Dur(wk.Reset-now) + ". Use it."
 	case wkOK && wk.Used >= weeklyLow:
-		return "WIND DOWN -- " + strconv.Itoa(wkLeft) + "% weekly left, resets in " + fmtx.Dur(wk.Reset-now) + ". Land in-flight work, commit, stop. No handover docs."
+		return "WIND DOWN -- " + strconv.Itoa(wkLeft) + "% of the weekly pool is left and resets in " + fmtx.Dur(wk.Reset-now) + ". Finish the current step, commit, and stop. Do not write handover documents."
 	case wkOK && wk.Used < weeklyLow && rules.BurnDown(wk, now):
 		lost := rb.RoundToInt(pool.Forfeit(wk, now))
-		return "BURN DOWN -- " + strconv.Itoa(wkLeft) + "% weekly left, resets in " + fmtx.Dur(wk.Reset-now) + "; ~" + strconv.Itoa(lost) +
-			"% goes unspent at this pace. Spend it on deferrable work."
+		return "BURN DOWN -- " + strconv.Itoa(wkLeft) + "% of the weekly pool is left and resets in " + fmtx.Dur(wk.Reset-now) + ". At this rate, ~" + strconv.Itoa(lost) +
+			"% is not used before the reset. Use it on work that can wait."
 	case !wkOK && !sesOK:
-		return "UNKNOWN -- no live budget data. Re-render the statusline; don't guess."
+		return "UNKNOWN -- no current budget data. Open a Claude Code window so the statusline updates. Do not guess."
 	case paceWarn:
-		head := "ahead of pace"
+		head := "You are ahead of pace"
 		if wkOK {
-			head = strconv.Itoa(wkLeft) + "% weekly left, ahead of pace"
+			head = strconv.Itoa(wkLeft) + "% of the weekly pool is left and you are ahead of pace"
 		}
-		return "PACE DOWN -- " + head + ". Finish what's in flight before a big new thread."
+		return "PACE DOWN -- " + head + ". Finish the current task before you start a large new one."
 	default:
 
-		wkp := "weekly unknown, re-render"
+		wkp := "the weekly pool is unknown (open Claude Code to update it)"
 		if wkOK {
-			wkp = strconv.Itoa(wkLeft) + "% weekly left"
+			wkp = strconv.Itoa(wkLeft) + "% of the weekly pool is left"
 		}
-		sesp := ", session unknown"
+		sesp := " and the session is unknown"
 		switch {
 		case sesOK:
-			sesp = ", session has room"
+			sesp = " and the session has room"
 		case !sesReported:
 			sesp = ""
 		}

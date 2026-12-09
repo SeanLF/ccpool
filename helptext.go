@@ -5,7 +5,7 @@ var commandHelp = map[string]string{
 
 Usage: ccpool status
 
-% of the weekly pool used, ~$ API-equivalent left (ccusage-calibrated), pace vs how far through the
+% of the weekly pool used, ~$ left at API prices (ccusage-calibrated), pace vs how far through the
 week you are, a reset-robust burn projection, and working-hours runway. Reads the local store the
 statusline populates.`,
 

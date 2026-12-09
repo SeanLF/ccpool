@@ -31,22 +31,21 @@ func Status(now int64) []string {
 			return nudge
 		}
 		return []string{
-			"weekly pool: no data yet. Wire `ccpool statusline` as your Claude Code",
-			"statusLine command (settings.json) so it can capture rate_limits, then use CC once.",
+			"No weekly pool data yet. Run `ccpool init --apply`, then use Claude Code once.",
 		}
 	}
 
 	used := wk.Used
 	prof := settings.Profile()
 	dpp, dppOK := calib.DollarPerPct(s, now, false)
-	dollars := "  ·  ($ value calibrating -- needs ccusage + a few days of history)"
+	dollars := "  ·  $ value needs ccusage and a few days of history"
 	if dppOK {
-		dollars = "  ·  ~" + report.USD((100-used)*dpp) + " left of ~" + report.USD(100*dpp) + " (API-equiv)"
+		dollars = "  ·  ~" + report.USD((100-used)*dpp) + " of ~" + report.USD(100*dpp) + " left at API prices"
 	}
 
 	lines := []string{
 		"Weekly pool  ·  " + strconv.Itoa(rb.RoundToInt(used)) + "% used" + dollars +
-			"  ·  resets " + report.At(wk.Reset) + " (" + fmtx.Dur(wk.Reset-now) + ")" + wk.Stamp(),
+			"  ·  resets " + report.At(wk.Reset) + ", in " + fmtx.Dur(wk.Reset-now) + wk.Stamp(),
 		"Pace         ·  " + report.PacePhrase(pool.GetPace(prof, used, wk.Reset, now), prof),
 	}
 
@@ -62,11 +61,14 @@ func Status(now int64) []string {
 		capH := (100.0 - used) / pr.BurnPerH
 		dcap := capH / 24.0
 		dreset := float64(wk.Reset-now) / 86400.0
-		verdict := "resets first (in " + rb.Fmt1(dreset) + "d) -- you're clear"
+		rate := "Rate         ·  ~" + rb.Fmt1(pr.BurnPerH) + "% an hour. Non-stop at this rate, "
 		if capH*3600 < float64(wk.Reset-now) {
-			verdict = "⚠ ~" + rb.Fmt1(dreset-dcap) + "d BEFORE reset -- you'll throttle early"
+			rate = "Rate         ·  ⚠ ~" + rb.Fmt1(pr.BurnPerH) + "% an hour. Non-stop at this rate, you reach the limit in ~" +
+				rb.Fmt1(dcap) + "d, " + rb.Fmt1(dreset-dcap) + "d before the reset."
+		} else {
+			rate += "the pool lasts until the reset."
 		}
-		lines = append(lines, "Burn         ·  ~"+rb.Fmt1(pr.BurnPerH)+"%/h -> hits cap in ~"+rb.Fmt1(dcap)+"d; "+verdict)
+		lines = append(lines, rate)
 
 		if r, ok := runway.Estimate(settings.Runway(), prof, used, wk.Reset, pr, hasPr, now); ok {
 			lines = append(lines, "Runway       ·  "+runway.Phrase(r, wk.Reset-now))
@@ -82,7 +84,7 @@ func Status(now int64) []string {
 		age, _ := pool.DataAge(snaps, now)
 		if age <= settings.Stale() && fh.Used >= 70 {
 			lines = append(lines, "5h window    ·  "+strconv.Itoa(rb.RoundToInt(fh.Used))+
-				"% used (resets "+fmtx.Dur(fh.Reset-now)+") -- session throttle near")
+				"% used, resets in "+fmtx.Dur(fh.Reset-now)+". The session limit is near.")
 		}
 	}
 

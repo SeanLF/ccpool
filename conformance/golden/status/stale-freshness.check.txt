@@ -1,10 +1,10 @@
 0
 time     2024-07-03 09:46 UTC (Wed)
-data     STALE -- 0h 33m old; the statusline isn't rendering, so the budget may have moved.
+data     STALE -- 0h 33m old. The statusline does not update, so the budget can be different now.
 
 SESSION  30% used  ·  resets in 1h 0m  (5h window)
 WEEKLY   50% used  ·  resets in 3d 0h  (7d window)
-         57% of week elapsed, 7 points under even-burn pace
-         even spend: ~17%/day to reset
+         pace: 57% now, 24/7. You are 7 points under.
+         to use the rest evenly: ~17% a day until the reset
 
-VERDICT  KEEP GOING -- 50% weekly left, session has room.
+VERDICT  KEEP GOING -- 50% of the weekly pool is left and the session has room.

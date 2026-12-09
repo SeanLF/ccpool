@@ -58,12 +58,12 @@ func ResolveWeekly(s *store.Store, now int64) (Weekly, bool) {
 func (w Weekly) Stamp() string {
 	switch w.Confidence {
 	case Estimated:
-		return "  ·  ~estimated (snapshot " + fmtx.Dur(w.Age) + " old + accrued cost)"
+		return "  ·  estimated: last update " + fmtx.Dur(w.Age) + " ago, plus cost since"
 	case Stale:
-		return "  ·  ⚠ stale: snapshot " + fmtx.Dur(w.Age) + " old, may be behind (open Claude Code)"
+		return "  ·  ⚠ last update " + fmtx.Dur(w.Age) + " ago, can be out of date. Open Claude Code to update it."
 	default:
 		if w.Age > 300 {
-			return fmt.Sprintf("  ·  data %dm old", w.Age/60)
+			return fmt.Sprintf("  ·  updated %dm ago", w.Age/60)
 		}
 		return ""
 	}
@@ -72,20 +72,19 @@ func (w Weekly) Stamp() string {
 func PacePhrase(p pool.Pace, prof profile.Config) string {
 	rules := settings.Rules()
 	if rules.Coasting(p) {
-		return "reset in " + fmtx.Dur(p.ToReset) + " -- unspent budget is use-it-or-lose-it, burn freely"
+		return "resets in " + fmtx.Dur(p.ToReset) + ". What you do not use is lost, so use it."
 	}
-	frame := "of the week elapsed"
+	frame := fmt.Sprintf("pace is %d%% now, 24/7", rb.RoundToInt(p.ElapsedPct))
 	if prof.Scheduled() {
-		frame = "of your work-rhythm pace"
+		frame = fmt.Sprintf("pace is %d%% now, in your work hours", rb.RoundToInt(p.ElapsedPct))
 	}
-	el := rb.RoundToInt(p.ElapsedPct)
 	switch {
 	case rules.Ahead(p):
-		return fmt.Sprintf("%d pts AHEAD of pace (%d%% %s) -- burning fast", rb.RoundToInt(p.Delta), el, frame)
+		return fmt.Sprintf("%d points ahead of pace (%s)", rb.RoundToInt(p.Delta), frame)
 	case rules.Behind(p):
-		return fmt.Sprintf("%d pts under pace (%d%% %s) -- banked headroom", rb.RoundToInt(-p.Delta), el, frame)
+		return fmt.Sprintf("%d points under pace (%s)", rb.RoundToInt(-p.Delta), frame)
 	default:
-		return fmt.Sprintf("on pace (~%d%% %s)", el, frame)
+		return fmt.Sprintf("on pace (%s)", frame)
 	}
 }
 

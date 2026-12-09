@@ -4,9 +4,9 @@ data     fresh (10s ago)
 
 SESSION  30% used  ·  resets in 1h 0m  (5h window)
 WEEKLY   42% used  ·  resets in 3d 0h  (7d window)
-         57% of week elapsed, 15 points under even-burn pace
-         even spend: ~19%/day to reset
-         burn: ~4.1%/h non-stop hits the cap in ~14h 5m, 2d 9h before reset
-         runway: ~9-20 working hours left at your active-hour burn, so you'd run out before the reset in 3d 0h
+         pace: 57% now, 24/7. You are 15 points under.
+         to use the rest evenly: ~19% a day until the reset
+         rate: ~4.1% an hour. Non-stop at this rate, you reach the limit in ~14h 5m, 2d 9h before the reset.
+         runway: ~9-20 hours of use left at your usual rate. That runs out before the reset in 3d 0h.
 
-VERDICT  BURN DOWN -- 58% weekly left, resets in 3d 0h; ~15% goes unspent at this pace. Spend it on deferrable work.
+VERDICT  BURN DOWN -- 58% of the weekly pool is left and resets in 3d 0h. At this rate, ~15% is not used before the reset. Use it on work that can wait.

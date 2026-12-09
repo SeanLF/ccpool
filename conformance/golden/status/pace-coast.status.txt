@@ -1,2 +1,2 @@
-Weekly pool  ·  95% used  ·  ~$25 left of ~$500 (API-equiv)  ·  resets Wed 07-03 18:06 (8h 20m)
-Pace         ·  reset in 8h 20m -- unspent budget is use-it-or-lose-it, burn freely
+Weekly pool  ·  95% used  ·  ~$25 of ~$500 left at API prices  ·  resets Wed 07-03 18:06, in 8h 20m
+Pace         ·  resets in 8h 20m. What you do not use is lost, so use it.

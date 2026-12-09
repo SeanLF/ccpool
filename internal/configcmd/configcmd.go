@@ -168,51 +168,18 @@ func clockLabel(mode string) string {
 	return "24-hour"
 }
 
-var dayNames = [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
-
 func paceLabel(p *config.Pace) string {
 	if p.WorkDays == nil && p.WakeHours == nil {
 		return "custom"
 	}
 	days := "every day"
 	if p.WorkDays != nil && *p.WorkDays != "0-6" {
-		days = daysLabel(*p.WorkDays)
+		days = rhythm.DaysLabel(*p.WorkDays)
 	}
 	if p.WakeHours == nil {
 		return days
 	}
-	return days + ", " + hoursLabel(*p.WakeHours)
-}
-
-func daysLabel(s string) string {
-	parts := strings.Split(s, ",")
-	for i, part := range parts {
-		lo, hi, isRange := strings.Cut(strings.TrimSpace(part), "-")
-		a, errA := strconv.Atoi(lo)
-		if errA != nil || a < 0 || a > 6 {
-			return s
-		}
-		parts[i] = dayNames[a]
-		if isRange {
-			b, errB := strconv.Atoi(hi)
-			if errB != nil || b < 0 || b > 6 {
-				return s
-			}
-			parts[i] += "-" + dayNames[b]
-		}
-	}
-	return strings.Join(parts, ", ")
-}
-
-func hoursLabel(s string) string {
-	lo, hi, ok := strings.Cut(s, "-")
-	a, errA := strconv.Atoi(strings.TrimSpace(lo))
-	b, errB := strconv.Atoi(strings.TrimSpace(hi))
-	if !ok || errA != nil || errB != nil || a < 0 || b > 24 || a >= b {
-		return s
-	}
-	end := clock.Hour(b % 24)
-	return clock.Hour(a) + "-" + end
+	return days + ", " + rhythm.HoursLabel(*p.WakeHours)
 }
 
 func Init(args []string, now int64) (lines []string, code int) {

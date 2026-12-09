@@ -60,15 +60,15 @@ func TestWeeklyBurnMessageByState(t *testing.T) {
 		want  string
 	}{
 		{store.StateOK, ""},
-		{store.StateCorrupt, "history unreadable"},
-		{store.StateTransient, "history read failed"},
+		{store.StateCorrupt, "history is unreadable"},
+		{store.StateTransient, "could not read the history"},
 	} {
 		var lines []string
 		weeklyLines(&lines, wk, true, nil, tc.state, now)
 		joined := strings.Join(lines, "\n")
 		switch {
-		case tc.want == "" && strings.Contains(joined, "burn: history"):
-			t.Fatalf("StateOK should emit no burn:history line, got:\n%s", joined)
+		case tc.want == "" && strings.Contains(joined, "the history"):
+			t.Fatalf("StateOK should emit no history line, got:\n%s", joined)
 		case tc.want != "" && !strings.Contains(joined, tc.want):
 			t.Fatalf("state %v: want %q in:\n%s", tc.state, tc.want, joined)
 		}

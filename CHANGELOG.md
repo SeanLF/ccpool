@@ -11,6 +11,12 @@ behaviour doesn't.
 
 ### Changed
 
+- The week turns red only when the pace warning fires (more than 3 points ahead, over 12 hours to
+  the reset). The week % and the under-pace figure are dim again, as the rest of the line is.
+- `status`, `check` and `rhythm` use plain words: one meaning per word ("weekly pool" for what you
+  can use, "week" for time, "rate" for how fast you use it), short sentences, and no jargon. `rhythm`
+  no longer shows the `R` score; it says which pace fits you and how to save it.
+
 - `ccpool init` shows the settings it saves to `~/.ccpool/ccpool.json` (clock, and the work rhythm
   it detected from your Claude Code history) in the same plan as the hooks, with the reason for
   each, instead of a JSON dump that pointed at a second command.
