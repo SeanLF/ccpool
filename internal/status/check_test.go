@@ -108,3 +108,12 @@ func TestWeeklyLinesHistStateBurnMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionLimitedWithoutWeeklyDataDoesNotClaimRoom(t *testing.T) {
+	const now = 1720000000
+	ses := pool.Window{Used: 95, Reset: now + 3600}
+	got := verdict(ses, true, true, pool.Window{}, false, false, false, now)
+	if !strings.HasPrefix(got, "SESSION-LIMITED") || strings.Contains(got, "room") || !strings.Contains(got, "weekly pool is unknown") {
+		t.Errorf("verdict = %q, want SESSION-LIMITED that says the weekly pool is unknown", got)
+	}
+}

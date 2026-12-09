@@ -303,13 +303,18 @@ func TestMakePlanShowsWhatItFillsIntoAPartPace(t *testing.T) {
 	if !p.Changed {
 		t.Fatal("Changed = false, want true: the detected hours fill the missing wake_hours")
 	}
+	found := false
 	for _, e := range p.Entries {
 		if e.Key != "pace" {
 			continue
 		}
+		found = true
 		if !e.Add || strings.Contains(e.Value, "already set") || !strings.Contains(e.Value, "09:00-17:00") {
 			t.Errorf("pace entry = %+v, want an addition showing the filled-in hours", e)
 		}
+	}
+	if !found {
+		t.Fatal("no pace entry in the plan")
 	}
 }
 
