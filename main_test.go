@@ -11,8 +11,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	testenv.Setup()
-	testscript.Main(m, map[string]func(){
+	testscript.Main(testenv.Wrap(m), map[string]func(){
 		"ccpool": func() { os.Exit(dispatch(os.Args[1:])) },
 	})
 }
