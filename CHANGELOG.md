@@ -11,8 +11,6 @@ behaviour doesn't.
 
 ### Changed
 
-- The week comes first on the statusline, so a narrow pane cuts the context and cache segments
-  instead of the week.
 
 - The week turns red only when the pace warning fires (more than 3 points ahead, over 12 hours to
   the reset). The week % and the under-pace figure are dim again, as the rest of the line is. The

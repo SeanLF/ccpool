@@ -185,7 +185,7 @@ func render(data map[string]any, now int64, bar barFunc) string {
 		}
 	}
 
-	return joinGroups(pal, wkGrp, nowGrp, sesGrp)
+	return joinGroups(pal, nowGrp, sesGrp, wkGrp)
 }
 
 func RenderCompact(data map[string]any, now int64) string {
