@@ -1,1 +1,1 @@
-[context] this session is at 95% of the 200k context window (~10k left) -- auto-compaction is near. Land or checkpoint important state now, and consider /compact at a clean point so it doesn't cut mid-task.
+[context] This session uses 95% of the 200k context window (~10k left). Automatic compaction starts soon. Save important state now. At a clean point, run /compact so that compaction does not cut a task in the middle.
