@@ -304,6 +304,29 @@ func TestApproveRefusesEmptyTERM(t *testing.T) {
 	if err := Approve("wezterm"); !errors.Is(err, errBadTERM) {
 		t.Fatalf("Approve = %v, want errBadTERM", err)
 	}
+	if _, err := os.Stat(paths.PixelTerminals()); !os.IsNotExist(err) {
+		t.Errorf("approvals file written: %v", err)
+	}
+	if err := os.WriteFile(paths.PixelTerminals(), []byte("wezterm\t\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := approved(); len(got) != 0 {
+		t.Errorf("empty tag approved %q with TERM unset", got)
+	}
+	if err := Approve(""); err != nil {
+		t.Errorf("Approve(\"\") = %v, want nil", err)
+	}
+}
+
+func TestApprovalWithPaddedTERMRoundTrips(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("TERM", "xterm-256color ")
+	if err := Approve("wezterm"); err != nil {
+		t.Fatal(err)
+	}
+	if got := approved(); len(got) != 1 || got[0] != "wezterm" {
+		t.Errorf("approved = %q, want [wezterm]", got)
+	}
 }
 
 func TestApprovalToleratesCRLF(t *testing.T) {
