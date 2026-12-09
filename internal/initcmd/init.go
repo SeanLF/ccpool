@@ -191,6 +191,21 @@ func (pl plan) settingsChanges() bool { return pl.addStatusline || len(pl.addHoo
 
 func (pl plan) changes() bool { return pl.settingsChanges() || pl.skillAbsent || pl.config.Changed }
 
+func settingsNote(pl plan) string {
+	if pl.settingsChanges() {
+		return ""
+	}
+	switch {
+	case pl.composeHost:
+		return "settings.json is already fine -- just add the widget above and ccpool renders in your line."
+	case pl.conflict:
+		return "Your warn hooks are wired, but the statusLine points at a non-ccpool command, so\n" +
+			"ccpool can't capture rate_limits. Re-run `ccpool init --apply --replace-statusline`\n" +
+			"to take it over (your current one is backed up first)."
+	}
+	return ""
+}
+
 func applyPlan(settings *omap, pl plan) {
 	if pl.addStatusline {
 		sl := &omap{}
@@ -480,26 +495,29 @@ func Run(args []string, now int64) error {
 		PixelSetup(apply, os.Stdout)
 	}
 
+	note := settingsNote(pl)
 	if !pl.changes() {
 		fmt.Println()
-		switch {
-		case pl.composeHost:
-			fmt.Println("settings.json is already fine -- just add the widget above and ccpool renders in your line.")
-		case pl.conflict:
-			fmt.Println("Your warn hooks are wired, but the statusLine points at a non-ccpool command, so")
-			fmt.Println("ccpool can't capture rate_limits. Re-run `ccpool init --apply --replace-statusline`")
-			fmt.Println("to take it over (your current one is backed up first).")
-		default:
-			fmt.Println("Already set up -- nothing to change.")
+		if note == "" {
+			note = "Already set up -- nothing to change."
 		}
+		fmt.Println(note)
 		preview(now)
 		return nil
 	}
 
 	if !apply {
 		fmt.Println()
+		if note != "" {
+			fmt.Println(note)
+			fmt.Println()
+		}
 		fmt.Println("This is a DRY RUN -- nothing was written.")
-		fmt.Println("Run `ccpool init --apply` to apply it (a timestamped backup is taken first).")
+		if pl.settingsChanges() {
+			fmt.Println("Run `ccpool init --apply` to apply it (a timestamped backup is taken first).")
+		} else {
+			fmt.Println("Run `ccpool init --apply` to apply it.")
+		}
 		return nil
 	}
 
@@ -527,6 +545,8 @@ func Run(args []string, now int64) error {
 
 	fmt.Println()
 	switch {
+	case note != "":
+		fmt.Println(note)
 	case !pl.settingsChanges() && pl.skillAbsent:
 		fmt.Println("You're set up -- installed the " + skillName + " skill (settings.json already wired).")
 	case !pl.settingsChanges():

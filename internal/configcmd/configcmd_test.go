@@ -2,10 +2,12 @@ package configcmd
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SeanLF/ccpool/internal/config"
 	ccsettings "github.com/SeanLF/ccpool/internal/settings"
@@ -261,6 +263,53 @@ func TestMakePlanKeepsExistingSettings(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(cfgPath); string(b) != `{"clock":"12","pace":{"work_days":"1-5"}}` {
 		t.Errorf("Apply rewrote an unchanged file: %s", b)
+	}
+}
+
+func TestMakePlanShowsWhatItFillsIntoAPartPace(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "ccpool.json")
+	t.Setenv("CCPOOL_CONFIG", cfgPath)
+	projects := filepath.Join(dir, "projects", "p")
+	t.Setenv("CCPOOL_PROJECTS", filepath.Join(dir, "projects"))
+	if err := os.MkdirAll(projects, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const now = int64(1_721_000_000)
+	var lines strings.Builder
+	for day := int64(1); day <= 28; day++ {
+		ts := time.Unix(now-day*86400, 0).In(time.Local)
+		if wd := ts.Weekday(); wd == time.Saturday || wd == time.Sunday {
+			continue
+		}
+		for h := 9; h < 17; h++ {
+			at := time.Date(ts.Year(), ts.Month(), ts.Day(), h, 30, 0, 0, time.Local).UTC()
+			for range 5 {
+				fmt.Fprintf(&lines, "{\"type\":\"user\",\"timestamp\":%q}\n", at.Format(time.RFC3339))
+			}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(projects, "s.jsonl"), []byte(lines.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, []byte(`{"clock":"24","pace":{"work_days":"1-5"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := MakePlan(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Changed {
+		t.Fatal("Changed = false, want true: the detected hours fill the missing wake_hours")
+	}
+	for _, e := range p.Entries {
+		if e.Key != "pace" {
+			continue
+		}
+		if !e.Add || strings.Contains(e.Value, "already set") || !strings.Contains(e.Value, "09:00-17:00") {
+			t.Errorf("pace entry = %+v, want an addition showing the filled-in hours", e)
+		}
 	}
 }
 

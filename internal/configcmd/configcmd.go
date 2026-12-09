@@ -126,13 +126,33 @@ func MakePlan(now int64) (Plan, error) {
 			Why: "how times show in the statusline and reports", Add: true,
 		})
 	}
+	hadPace := existing.Pace != nil
+	paceBefore, err := json.Marshal(existing.Pace)
+	if err != nil {
+		return Plan{}, err
+	}
+	final := config.Merge(existing, detected)
+	after, err := json.Marshal(final)
+	if err != nil {
+		return Plan{}, err
+	}
+	paceAfter, err := json.Marshal(final.Pace)
+	if err != nil {
+		return Plan{}, err
+	}
+	from := fmt.Sprintf("%s messages in your last %dd of Claude Code use", rhythm.Compact(rd.Messages), rd.Days)
 	switch {
-	case existing.Pace != nil:
-		entries = append(entries, Entry{Key: "pace", Value: paceLabel(existing.Pace) + " (already set)"})
+	case hadPace && string(paceBefore) == string(paceAfter):
+		entries = append(entries, Entry{Key: "pace", Value: paceLabel(final.Pace) + " (already set)"})
+	case hadPace:
+		entries = append(entries, Entry{
+			Key: "pace", Value: paceLabel(final.Pace), Add: true,
+			Why: "fills in what your saved pace left out, from your work rhythm (" + from + ")",
+		})
 	case detected.Pace != nil:
 		entries = append(entries, Entry{
-			Key: "pace", Value: paceLabel(detected.Pace), Add: true,
-			Why: fmt.Sprintf("your work rhythm, from %s messages in your last %dd of Claude Code use", rhythm.Compact(rd.Messages), rd.Days),
+			Key: "pace", Value: paceLabel(final.Pace), Add: true,
+			Why: "your work rhythm, from " + from,
 		})
 	case rd.Messages == 0:
 		entries = append(entries, Entry{
@@ -146,11 +166,6 @@ func MakePlan(now int64) (Plan, error) {
 		})
 	}
 
-	final := config.Merge(existing, detected)
-	after, err := json.Marshal(final)
-	if err != nil {
-		return Plan{}, err
-	}
 	return Plan{Path: path, Entries: entries, Changed: string(after) != string(before), final: final}, nil
 }
 
