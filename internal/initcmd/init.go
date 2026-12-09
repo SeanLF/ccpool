@@ -473,6 +473,7 @@ func Run(args []string, now int64) error {
 	}
 
 	cfg, err := configcmd.MakePlan(now)
+	cfgFailed := err != nil
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ccpool init: %v -- leaving it alone.\n", err)
 		fmt.Fprintln(os.Stderr, "Fix or move it, or run `ccpool config init --apply --force` to replace it with fresh defaults.")
@@ -495,10 +496,14 @@ func Run(args []string, now int64) error {
 	note := settingsNote(pl)
 	if !pl.changes() {
 		fmt.Println()
-		if note == "" {
-			note = "Already set up -- nothing to change."
+		switch {
+		case note != "":
+			fmt.Println(note)
+		case cfgFailed:
+			fmt.Println("Not finished: your ccpool settings file is unreadable (see the error above).")
+		default:
+			fmt.Println("Already set up -- nothing to change.")
 		}
-		fmt.Println(note)
 		preview(now)
 		return nil
 	}
@@ -516,6 +521,9 @@ func Run(args []string, now int64) error {
 			fmt.Println("(a timestamped backup of settings.json is taken first).")
 		case pl.conflict && !pl.composeHost:
 			fmt.Println("`ccpool init --apply` applies the rest but leaves the statusLine as it is.")
+		case pl.composeHost && pl.settingsChanges():
+			fmt.Println("`ccpool init --apply` wires the hooks and leaves your ccstatusline command in place")
+			fmt.Println("(a timestamped backup of settings.json is taken first).")
 		case pl.settingsChanges():
 			fmt.Println("Run `ccpool init --apply` to apply it (a timestamped backup is taken first).")
 		default:
@@ -549,12 +557,12 @@ func Run(args []string, now int64) error {
 	}
 
 	fmt.Println()
-	switch {
-	case !pl.settingsChanges():
-	case backup != "":
-		fmt.Println("Wired settings.json. Backup: " + backup)
-	default:
-		fmt.Println("Wired settings.json. (no prior settings to back up)")
+	if pl.settingsChanges() {
+		if backup != "" {
+			fmt.Println("Wired settings.json. Backup: " + backup)
+		} else {
+			fmt.Println("Wired settings.json. (no prior settings to back up)")
+		}
 	}
 	if pl.skillAbsent && skillInstalled {
 		fmt.Println("Installed the " + skillName + " skill.")
@@ -562,13 +570,27 @@ func Run(args []string, now int64) error {
 	if configSaved {
 		fmt.Println("Saved your settings to " + pl.config.Path)
 	}
+	var failed []string
+	if pl.skillAbsent && !skillInstalled {
+		failed = append(failed, "the "+skillName+" skill")
+	}
+	if pl.config.Changed && !configSaved {
+		failed = append(failed, pl.config.Path)
+	}
+	if cfgFailed {
+		failed = append(failed, "your ccpool settings (the file is unreadable)")
+	}
 	switch {
-	case pl.skillAbsent && !skillInstalled, pl.config.Changed && !configSaved:
-		fmt.Println("Not finished: a step above failed (see the error). Fix it and run `ccpool init --apply` again.")
 	case note != "":
 		fmt.Println(note)
 	case pl.composeHost:
 		fmt.Println("warn hooks wired. Add the ccstatusline widget above and ccpool renders inside your line.")
+	}
+	switch {
+	case len(failed) > 0:
+		fmt.Println("Not finished: " + strings.Join(failed, " and ") + " failed (see the error above).")
+		fmt.Println("Fix it and run `ccpool init --apply` again.")
+	case note != "" || pl.composeHost:
 	case pl.settingsChanges():
 		fmt.Println("You're set up: open Claude Code and it starts capturing your pool usage.")
 	default:
