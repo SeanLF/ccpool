@@ -19,3 +19,6 @@ scratch/
 # internal/env/ and silently drops the package from `git add`. Re-include it explicitly so a new
 # file there can't vanish from commits again.
 !internal/env/
+
+# vhs writes these alongside the demo screenshots
+demo/_*.gif

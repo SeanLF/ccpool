@@ -1,6 +1,6 @@
-# VHS tape -> demo/init.gif. Regenerate: `make demo` (or `vhs demo/init.tape` from repo root).
+# VHS tape -> demo/init.png (a static screenshot). Regenerate: `make demo` (or `vhs demo/init.tape` from repo root).
 # `ccpool init` is dry-run by default: it prints exactly what it would wire, and writes nothing.
-Output demo/init.gif
+Output demo/_init.gif
 
 Set Shell "bash"
 Set FontSize 16
@@ -19,4 +19,5 @@ Type "# one command wires ccpool into Claude Code -- dry-run by default:" Enter
 Sleep 900ms
 Type "ccpool init" Enter
 Wait
-Sleep 3500ms
+Sleep 500ms
+Screenshot demo/init.png
