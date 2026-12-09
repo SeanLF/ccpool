@@ -27,10 +27,10 @@ only local data and delegates every dollar to ccusage: **complementary to ccusag
 
 ```console
 $ ccpool status
-Weekly pool  ·  45% used  ·  ~$1,400 left of ~$2,560 (API-equiv)  ·  resets Wed 21:00 (2d 3h)
+Weekly pool  ·  45% used  ·  ~$1,430 left of ~$2,600 (API-equiv)  ·  resets Sat 12-12 06:47 (3d 10h)
 Pace         ·  6 pts under pace (51% of the week elapsed) -- banked headroom
-Burn         ·  ~0.9%/h -> hits cap in ~2.5d; resets first (in 2.1d) -- you're clear
-Runway       ·  budget outlasts the week -> reset (2d 3h) comes first with headroom, burn freely
+Burn         ·  ~0.6%/h -> hits cap in ~3.8d; resets first (in 3.4d) -- you're clear
+Runway       ·  lasts past the reset in 3d 10h
 ```
 
 ![The weekly bar in six cases: fresh week, under pace, on pace, ahead of pace, far ahead into the next days, and the pool used up](demo/cases.png)
@@ -146,15 +146,15 @@ loops, distinguishing a temporary 5h throttle from a real "stop for the week." I
 
 ```console
 $ ccpool check
-time     2026-01-15 21:21 EST (Wed)
-data     fresh (5s ago)
+time     2026-12-08 20:42 EST (Tue)
+data     fresh (0s ago)
 
 SESSION  12% used  ·  resets in 1h 38m  (5h window)
-WEEKLY   45% used  ·  resets in 2d 3h  (7d window)
+WEEKLY   45% used  ·  resets in 3d 10h  (7d window)
          51% of week elapsed, 6 points under even-burn pace
-         even spend: ~26%/day to reset
-         burn: ~0.9%/h non-stop stays under the cap
-         runway: lasts past the reset in 2d 3h
+         even spend: ~16%/day to reset
+         burn: ~0.6%/h non-stop stays under the cap
+         runway: lasts past the reset in 3d 10h
 
 VERDICT  KEEP GOING -- 55% weekly left, session has room.
 ```
@@ -214,7 +214,7 @@ Run `ccpool statusline` **bare in a terminal** to preview the line (it renders f
 stored snapshot instead of hanging on stdin).
 
 ```
-ctx 50% 1M · cache 06m left · 5h-ses 41% ↻2h10m · wk ████▂·· 60% +3↑ ↻3d01h
+ctx 50% 1M · cache 06m left · 5h-ses 12% ↻1h38m · wk ███▁··· 45% ↻3d10h 6%↓
 ```
 
 Everything is dim while it's fine; a value lights up (yellow, then red) when it needs you, and the
