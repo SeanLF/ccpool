@@ -53,6 +53,7 @@ func Setup() string {
 	}
 	os.Setenv("TERM", "xterm-256color")
 	os.Setenv("HOME", home)
+	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	os.Setenv("CCPOOL_CCUSAGE_CMD", "false")
 	os.Setenv(paths.SandboxEnv, home)
 	silenceGoTelemetry()

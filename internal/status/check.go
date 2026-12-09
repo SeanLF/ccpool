@@ -277,16 +277,16 @@ func verdict(ses pool.Window, sesOK, sesReported bool, wk pool.Window, wkOK bool
 
 	switch {
 	case sesOK && (ses.Used >= sessionFull || sesSoon) && (!wkOK || wk.Used < weeklyLow):
-		left := "The weekly pool has room"
+		left := "The weekly pool is unknown, so check again after the reset."
 		if wkOK {
-			left = strconv.Itoa(wkLeft) + "% of the weekly pool is left"
+			left = strconv.Itoa(wkLeft) + "% of the weekly pool is left, so do not stop for good."
 		}
 		state := "you reach the 5h limit soon"
 		if ses.Used >= sessionFull {
 			state = "the 5h window is almost full"
 		}
 		return "SESSION-LIMITED -- " + state + " and resets in " + fmtx.Dur(ses.Reset-now) + ". Finish the current step, then pause until the reset. " +
-			left + ", so do not stop for good."
+			left
 	case wkOK && wk.Used >= weeklyLow && (wk.Reset-now) <= rules.Coast:
 		return "COAST -- " + strconv.Itoa(wkLeft) + "% of the weekly pool is left and resets in " + fmtx.Dur(wk.Reset-now) + ". Use it."
 	case wkOK && wk.Used >= weeklyLow:
