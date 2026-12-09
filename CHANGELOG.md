@@ -15,7 +15,8 @@ behaviour doesn't.
   share is left. Empty cells you can still spend today are a dim `▁`; later days are `·`. Over pace,
   only the overage is red, and its shade deepens with how far over you are.
 - In the image, today's column has a faint track behind it, so you can see how much of today is
-  left, and days still to come are larger dots.
+  left, and days still to come are larger dots. A partly used day gets the same track above its
+  fill, so it reads as a share not yet used up rather than a shorter day.
 - A corrupt or absurd weekly percentage shows as `>999%`, and a negative one as `0%`, instead of
   a long or overflowed number.
 - When Claude Code sends no weekly reset time, the week shows only its percentage: with no
