@@ -33,8 +33,6 @@ Burn         ·  ~0.9%/h -> hits cap in ~2.5d; resets first (in 2.1d) -- you're 
 Runway       ·  budget outlasts the week -> reset (2d 3h) comes first with headroom, burn freely
 ```
 
-https://github.com/user-attachments/assets/59095883-b61c-4085-bce7-7ae22341a9d5
-
 ![ccpool statusline and status readout](demo/overview.png)
 
 ---
@@ -336,8 +334,6 @@ ccpool stands on other people's work:
   statusline ccpool embeds into as a `--embed` widget.
 - **[vhs](https://github.com/charmbracelet/vhs)** (Charm) records the `status`/`init`/`check` demo
   screenshots.
-- **[HyperFrames](https://github.com/heygen-com/hyperframes)** (HeyGen) renders the launch demo video
-  from an HTML composition.
 - **[Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)**
   (@Maciek-roboblog) independently logs the same `rate_limits` history; reading its source informed
   ccpool's ingest guard against Claude's epoch-leak bug and the `user_version` schema migration.
