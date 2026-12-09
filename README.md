@@ -33,7 +33,7 @@ Rate         ·  ~0.6% an hour. Non-stop at this rate, the pool lasts until the 
 Runway       ·  at your usual rate, the pool lasts until the reset in 3d 10h
 ```
 
-![The weekly bar in six cases: fresh week, under pace, on pace, ahead of pace, far ahead into the next days, and the pool used up](demo/cases.png)
+![The weekly bar in eight cases: fresh week, under pace, on pace, slightly ahead with no warning, ahead of pace where the warning starts faint, ahead but resetting within 12 hours, far ahead in full red, and the pool used up](demo/cases.png)
 
 ---
 
