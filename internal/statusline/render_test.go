@@ -51,7 +51,7 @@ func TestWeekRedOnlyWhenPaceWarns(t *testing.T) {
 
 				out := Render(data, now)
 				cells := out[strings.Index(out, "wk"):strings.LastIndex(out, "%")]
-				gotRed := strings.Contains(cells, red)
+				gotRed := strings.Contains(cells, red) || strings.Contains(cells, "\x1b[38;2;") || strings.Contains(cells, "\x1b[48;2;")
 				wantRed := settings.Rules().PaceWarn(pool.GetPace(settings.Profile(), used, reset, now))
 				if gotRed != wantRed {
 					t.Fatalf("profile=%q used=%.1f now=%d: red=%v, pace warns=%v", prof, used, now, gotRed, wantRed)

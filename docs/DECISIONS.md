@@ -1023,6 +1023,8 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   `pool.Rules.PaceWarn` is true: more than 3 points ahead with more than 12 hours to the reset,
   the same rule as the mid-turn `warn` hook and `check`. A smaller lead, and any figure under pace,
   stays dim. A used-up week stays red; a week that will forfeit pool at the reset stays yellow.
+  The red fades in from the margin (pink at 3 points ahead, full red 9 points later), and the
+  `N%↑` figure uses the same shade as the bar.
 - **Why:** at 1 point ahead the line was red most of the week, so red no longer meant "look". The
   week % and the under-pace figure also printed at full strength in every state since the bar
   redesign (d1b09be), against the "Ambient by default" rule; they are dim again.

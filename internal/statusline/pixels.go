@@ -133,9 +133,9 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 	}
 	if pk >= 0 {
 		x0, x1 := pk*pixCol+1, (pk+1)*pixCol-1
-		rect(x0, paceY-3, x1, paceY-2, pixDark)
-		rect(x0, paceY-2, x1, paceY, pixLight)
-		rect(x0, paceY, x1, paceY+1, pixDark)
+		rect(x0, paceY-7, x1, paceY-3, pixDark)
+		rect(x0, paceY-3, x1, paceY+3, pixLight)
+		rect(x0, paceY+3, x1, paceY+7, pixDark)
 	}
 	var buf bytes.Buffer
 	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&buf, img); err != nil {

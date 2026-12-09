@@ -31,7 +31,7 @@ func TestDayBarOverageColour(t *testing.T) {
 	t.Setenv("CCPOOL_COLOR", "")
 	t.Setenv("CCPOOL_BAR_COLOR", "")
 	pal := loadPalette()
-	full, faint := "255;70;70", "215;141;141"
+	deep, faint := "245;88;88", "210;150;150"
 	fg := func(rgb, g string) string { return "\x1b[38;2;" + rgb + "m" + g + pal.reset }
 	bg := func(rgb, g string) string { return "\x1b[48;2;" + rgb + "m" + g + pal.reset }
 	cell := func(g string) string { return g + pal.reset }
@@ -45,8 +45,8 @@ func TestDayBarOverageColour(t *testing.T) {
 			cell("█") + cell("█") + fg(faint, "▆") + pal.dim + "·" + pal.reset + pal.dim + "·" + pal.reset + pal.dim + "·" + pal.reset + pal.dim + "·" + pal.reset,
 		},
 		{
-			"+10 past today's top: split cell, then full red", 64, 53.6,
-			cell("█") + cell("█") + cell("█") + bg(full, "▆") + fg(full, "▄") + pal.dim + "·" + pal.reset + pal.dim + "·" + pal.reset,
+			"+10 past today's top: split cell, then a deeper red", 64, 53.6,
+			cell("█") + cell("█") + cell("█") + bg(deep, "▆") + fg(deep, "▄") + pal.dim + "·" + pal.reset + pal.dim + "·" + pal.reset,
 		},
 		{
 			"on pace: no colour", 50, 50,
@@ -67,9 +67,9 @@ func TestTintScalesWithOverage(t *testing.T) {
 		want [3]uint8
 	}{
 		{0, [3]uint8{210, 150, 150}},
-		{1, [3]uint8{210, 150, 150}},
-		{2, [3]uint8{215, 141, 141}},
-		{10, [3]uint8{255, 70, 70}},
+		{3, [3]uint8{210, 150, 150}},
+		{4, [3]uint8{215, 141, 141}},
+		{12, [3]uint8{255, 70, 70}},
 		{40, [3]uint8{255, 70, 70}},
 	}
 	for _, c := range cases {
@@ -92,7 +92,7 @@ func TestVerdict(t *testing.T) {
 		want string
 	}{
 		{"under", 39, 7 * 86400 / 2, pal.quiet("11%↓")},
-		{"over", 55, 7 * 86400 / 2, pal.red + "5%↑" + pal.reset},
+		{"over", 55, 7 * 86400 / 2, pal.tint(5, false) + "5%↑" + pal.reset},
 		{"slightly over", 52, 7 * 86400 / 2, pal.quiet("2%↑")},
 		{"over, but resets in hours", 99, 6 * 3600, pal.quiet("3%↑")},
 		{"on budget", 50, 7 * 86400 / 2, ""},
