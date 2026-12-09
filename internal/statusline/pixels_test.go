@@ -28,7 +28,8 @@ func TestDrawBarSplitsTodayAtPace(t *testing.T) {
 		return [3]uint32{r >> 8, g >> 8, b >> 8}
 	}
 	neutral := [3]uint32{178, 178, 178}
-	red := [3]uint32{255, 70, 70}
+	c := tintRGB(10)
+	red := [3]uint32{uint32(c[0]), uint32(c[1]), uint32(c[2])}
 	today := 3*pixCol + pixCol/2
 	if got := at(today, pixH-5); got != neutral {
 		t.Errorf("today below pace = %v, want neutral", got)

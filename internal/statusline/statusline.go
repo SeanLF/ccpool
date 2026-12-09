@@ -291,7 +291,11 @@ func verdict(used float64, d int, look bool, reset, now int64, pal palette) stri
 	case used >= 100:
 		return ""
 	case d >= 1 && look:
-		return pal.red + fmt.Sprintf("%d%%↑", d) + pal.reset
+		c := pal.tint(d, false)
+		if c == "" {
+			c = pal.red
+		}
+		return c + fmt.Sprintf("%d%%↑", d) + pal.reset
 	case d >= 1:
 		return pal.quiet(fmt.Sprintf("%d%%↑", d))
 	case -d >= 1 && settings.Rules().BurnDown(pool.Window{Used: used, Reset: reset}, now):

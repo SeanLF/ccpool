@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/SeanLF/ccpool/internal/rb"
+	"github.com/SeanLF/ccpool/internal/settings"
 )
 
 const days = 7
@@ -12,7 +13,8 @@ const days = 7
 var heights = [...]string{" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"}
 
 func tintRGB(d int) [3]uint8 {
-	t := min(max(float64(d-1)/9, 0), 1)
+	first := max(rb.RoundToInt(settings.Rules().Margin), 1)
+	t := min(max(float64(d-first)/9, 0), 1)
 	lo, hi := [3]float64{210, 150, 150}, [3]float64{255, 70, 70}
 	var c [3]uint8
 	for i := range c {
