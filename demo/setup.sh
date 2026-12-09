@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Stage deterministic fixture data for the demo GIFs, so they render FIXED numbers and never touch
+# Stage deterministic fixture data for the demo screenshots, so they render FIXED numbers and never touch
 # (or leak) your real ~/.ccpool. Source it -- it exports the hermetic CCPOOL_* env and puts a
-# freshly-built ccpool on PATH. Regenerate the GIFs with `make demo`. (Needs sqlite3 to seed the store.)
+# freshly-built ccpool on PATH. Regenerate them with `make demo`. (Needs sqlite3 to seed the store.)
 set -eu
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 repo="$(cd "$here/.." && pwd)"
@@ -17,8 +17,9 @@ export CCPOOL_DB="$data/ccpool.db"
 export CCPOOL_SETTINGS="$data/settings.json" # empty -> `init` shows a full fresh-wiring diff
 export CCPOOL_SKILLS_DIR="$data/skills" # never read the real ~/.claude/skills
 # vhs inherits the recording shell's env, so run from a kitty, Ghostty or Rex pane it would print image
-# placeholders that vhs's terminal can't draw. Its terminal shows text only: record the text bar.
-export CCPOOL_PIXELS=0
+# placeholders that vhs's terminal can't draw. Drop the variables that name the outer terminal, so the
+# recording sees vhs's own terminal. (Not CCPOOL_PIXELS=0: `init` would print that it's set.)
+unset TERM_PROGRAM TERM_PROGRAM_VERSION TMUX STY ZELLIJ HERDR_SESSION HC_TERMINAL_ID
 ( cd "$repo" && go build -o "$data/ccpool" . )
 export PATH="$data:$PATH"
 

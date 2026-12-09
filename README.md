@@ -35,7 +35,7 @@ Runway       ·  budget outlasts the week -> reset (2d 3h) comes first with head
 
 https://github.com/user-attachments/assets/59095883-b61c-4085-bce7-7ae22341a9d5
 
-![ccpool statusline and status readout](demo/overview.gif)
+![ccpool statusline and status readout](demo/overview.png)
 
 ---
 
@@ -87,7 +87,7 @@ make build && export PATH="$PWD:$PATH"
 ccpool init --apply                   # wires it into Claude Code; zero config, backup taken first
 ```
 
-![ccpool init dry-run](demo/init.gif)
+![ccpool init dry-run](demo/init.png)
 
 `ccpool init` is the whole setup: it adds the `statusLine` command plus the mid-turn `warn` hooks to
 `~/.claude/settings.json`. It is **dry-run by default** (run it without `--apply` to see the exact
@@ -335,7 +335,7 @@ ccpool stands on other people's work:
 - **[ccstatusline](https://github.com/sirmalloc/ccstatusline)** (@sirmalloc) is the composable
   statusline ccpool embeds into as a `--embed` widget.
 - **[vhs](https://github.com/charmbracelet/vhs)** (Charm) records the `status`/`init`/`check` demo
-  GIFs.
+  screenshots.
 - **[HyperFrames](https://github.com/heygen-com/hyperframes)** (HeyGen) renders the launch demo video
   from an HTML composition.
 - **[Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)**

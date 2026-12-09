@@ -1,6 +1,6 @@
-# VHS tape -> demo/overview.gif. Regenerate: `make demo` (or `vhs demo/overview.tape` from repo root).
+# VHS tape -> demo/overview.png (a static screenshot). Regenerate: `make demo` (or `vhs demo/overview.tape` from repo root).
 # Renders against staged fixtures (demo/setup.sh) so the numbers are deterministic, never your real pool.
-Output demo/overview.gif
+Output demo/_overview.gif
 
 Set Shell "bash"
 Set FontSize 16
@@ -24,4 +24,5 @@ Type "# the full readout -- $ of pool left, pace, burn, working-hours runway:" E
 Sleep 900ms
 Type "ccpool status" Enter
 Wait
-Sleep 3000ms
+Sleep 500ms
+Screenshot demo/overview.png
