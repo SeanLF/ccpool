@@ -11,6 +11,9 @@ behaviour doesn't.
 
 ### Changed
 
+- `ccpool init` shows the settings it saves to `~/.ccpool/ccpool.json` (clock, and the work rhythm
+  it detected from your Claude Code history) in the same plan as the hooks, with the reason for
+  each, instead of a JSON dump that pointed at a second command.
 - The week is 7 day cells again, each filled to one of 8 heights, so you can see how much of today's
   share is left. Empty cells you can still spend today are a dim `▁`; later days are `·`. Over pace,
   only the overage is red, and its shade deepens with how far over you are.

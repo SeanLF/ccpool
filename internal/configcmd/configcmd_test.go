@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SeanLF/ccpool/internal/config"
 	ccsettings "github.com/SeanLF/ccpool/internal/settings"
 )
 
@@ -212,5 +213,72 @@ func TestShowIncludesEnabledAndSourceColumns(t *testing.T) {
 	}
 	if !strings.Contains(joined, "source") {
 		t.Error("Show output missing a \"source\" column header")
+	}
+}
+
+func TestPaceLabelNamesDaysAndHours(t *testing.T) {
+	days, hours, every := "1-5", "9-17", "0-6"
+	cases := []struct {
+		name string
+		p    *config.Pace
+		want string
+	}{
+		{"weekdays with hours", &config.Pace{WorkDays: &days, WakeHours: &hours}, "Mon-Fri, 09:00-17:00"},
+		{"every day", &config.Pace{WorkDays: &every, WakeHours: &hours}, "every day, 09:00-17:00"},
+		{"days only", &config.Pace{WorkDays: &days}, "Mon-Fri"},
+		{"weights only", &config.Pace{}, "custom"},
+	}
+	for _, c := range cases {
+		if got := paceLabel(c.p); got != c.want {
+			t.Errorf("%s: paceLabel = %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := daysLabel("1,3-4"); got != "Mon, Wed-Thu" {
+		t.Errorf("daysLabel(1,3-4) = %q, want %q", got, "Mon, Wed-Thu")
+	}
+	if got := daysLabel("9"); got != "9" {
+		t.Errorf("daysLabel(9) = %q, want the raw value back", got)
+	}
+}
+
+func TestMakePlanKeepsExistingSettings(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "ccpool.json")
+	t.Setenv("CCPOOL_CONFIG", cfgPath)
+	t.Setenv("CCPOOL_PROJECTS", filepath.Join(dir, "projects"))
+	if err := os.WriteFile(cfgPath, []byte(`{"clock":"12","pace":{"work_days":"1-5"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := MakePlan(1_700_000_000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Changed {
+		t.Error("Changed = true, want false: every detected value is already set")
+	}
+	for _, e := range p.Entries {
+		if e.Add {
+			t.Errorf("entry %s marked Add, want already set", e.Key)
+		}
+	}
+	if err := p.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(cfgPath); string(b) != `{"clock":"12","pace":{"work_days":"1-5"}}` {
+		t.Errorf("Apply rewrote an unchanged file: %s", b)
+	}
+}
+
+func TestMakePlanRefusesCorruptFile(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "ccpool.json")
+	t.Setenv("CCPOOL_CONFIG", cfgPath)
+	t.Setenv("CCPOOL_PROJECTS", filepath.Join(dir, "projects"))
+	if err := os.WriteFile(cfgPath, []byte(`{not json`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := MakePlan(1_700_000_000); err == nil || !strings.Contains(err.Error(), "corrupt") {
+		t.Errorf("MakePlan on a corrupt file: err = %v, want a corrupt-file error", err)
 	}
 }

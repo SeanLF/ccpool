@@ -92,6 +92,129 @@ func resolveEnabled(c *config.Config) (value, source string) {
 	return "true", "default"
 }
 
+type Entry struct {
+	Key, Value, Why string
+	Add             bool
+}
+
+type Plan struct {
+	Path    string
+	Entries []Entry
+	Changed bool
+	final   *config.Config
+}
+
+func MakePlan(now int64) (Plan, error) {
+	path := paths.Config()
+	existing, err := config.Load()
+	if err != nil {
+		return Plan{}, fmt.Errorf("config file %s is corrupt: %w", path, err)
+	}
+	before, err := json.Marshal(existing)
+	if err != nil {
+		return Plan{}, err
+	}
+	rd := rhythm.Read(now)
+	detected := detectFrom(rd.R, rd.Hours, rd.Wdays)
+
+	var entries []Entry
+	if existing.Clock != nil {
+		entries = append(entries, Entry{Key: "clock", Value: clockLabel(*existing.Clock) + " (already set)"})
+	} else {
+		entries = append(entries, Entry{
+			Key: "clock", Value: clockLabel(*detected.Clock),
+			Why: "how times show in the statusline and reports", Add: true,
+		})
+	}
+	switch {
+	case existing.Pace != nil:
+		entries = append(entries, Entry{Key: "pace", Value: paceLabel(existing.Pace) + " (already set)"})
+	case detected.Pace != nil:
+		entries = append(entries, Entry{
+			Key: "pace", Value: paceLabel(detected.Pace), Add: true,
+			Why: fmt.Sprintf("your work rhythm, from %s messages in your last %dd of Claude Code use", rhythm.Compact(rd.Messages), rd.Days),
+		})
+	case rd.Messages == 0:
+		entries = append(entries, Entry{
+			Key: "pace", Value: "24/7 (default)",
+			Why: fmt.Sprintf("no Claude Code use in the last %dd to learn your rhythm from yet", rd.Days),
+		})
+	default:
+		entries = append(entries, Entry{
+			Key: "pace", Value: "24/7 (default)",
+			Why: fmt.Sprintf("no clear work hours in your last %dd of Claude Code use", rd.Days),
+		})
+	}
+
+	final := config.Merge(existing, detected)
+	after, err := json.Marshal(final)
+	if err != nil {
+		return Plan{}, err
+	}
+	return Plan{Path: path, Entries: entries, Changed: string(after) != string(before), final: final}, nil
+}
+
+func (p Plan) Apply() error {
+	if !p.Changed {
+		return nil
+	}
+	return config.Write(p.Path, p.final)
+}
+
+func clockLabel(mode string) string {
+	if mode == "12" {
+		return "12-hour"
+	}
+	return "24-hour"
+}
+
+var dayNames = [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+
+func paceLabel(p *config.Pace) string {
+	if p.WorkDays == nil && p.WakeHours == nil {
+		return "custom"
+	}
+	days := "every day"
+	if p.WorkDays != nil && *p.WorkDays != "0-6" {
+		days = daysLabel(*p.WorkDays)
+	}
+	if p.WakeHours == nil {
+		return days
+	}
+	return days + ", " + hoursLabel(*p.WakeHours)
+}
+
+func daysLabel(s string) string {
+	parts := strings.Split(s, ",")
+	for i, part := range parts {
+		lo, hi, isRange := strings.Cut(strings.TrimSpace(part), "-")
+		a, errA := strconv.Atoi(lo)
+		if errA != nil || a < 0 || a > 6 {
+			return s
+		}
+		parts[i] = dayNames[a]
+		if isRange {
+			b, errB := strconv.Atoi(hi)
+			if errB != nil || b < 0 || b > 6 {
+				return s
+			}
+			parts[i] += "-" + dayNames[b]
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func hoursLabel(s string) string {
+	lo, hi, ok := strings.Cut(s, "-")
+	a, errA := strconv.Atoi(strings.TrimSpace(lo))
+	b, errB := strconv.Atoi(strings.TrimSpace(hi))
+	if !ok || errA != nil || errB != nil || a < 0 || b > 24 || a >= b {
+		return s
+	}
+	end := clock.Hour(b % 24)
+	return clock.Hour(a) + "-" + end
+}
+
 func Init(args []string, now int64) (lines []string, code int) {
 	apply := hasFlag(args, "--apply")
 	force := hasFlag(args, "--force")

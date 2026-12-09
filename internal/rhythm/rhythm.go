@@ -237,7 +237,7 @@ func fmtSet(xs []int) string {
 	return strings.Join(parts, ",")
 }
 
-func compact(n int) string {
+func Compact(n int) string {
 	if n >= 1000 {
 		return fmt.Sprintf("%dk", rb.RoundToInt(float64(n)/1000.0))
 	}
@@ -305,10 +305,23 @@ func Suggestion(r float64, hours [24]int, wdays [7]int) string {
 	return strings.Join(parts, " ") + "   (strong rhythm -- pace to it)"
 }
 
-func Histogram(now int64) (r float64, hours [24]int, wdays [7]int) {
+type Reading struct {
+	R        float64
+	Hours    [24]int
+	Wdays    [7]int
+	Messages int
+	Days     int
+}
+
+func Read(now int64) Reading {
 	d := scan(now)
-	r, _ = circ(d.hours)
-	return r, d.hours, d.wdays
+	r, n := circ(d.hours)
+	return Reading{R: r, Hours: d.hours, Wdays: d.wdays, Messages: n, Days: window()}
+}
+
+func Histogram(now int64) (r float64, hours [24]int, wdays [7]int) {
+	rd := Read(now)
+	return rd.R, rd.Hours, rd.Wdays
 }
 
 func Report(now int64) (lines []string) {
@@ -336,7 +349,7 @@ func Report(now int64) (lines []string) {
 	}
 
 	return []string{
-		fmt.Sprintf("rhythm (last %dd · %s messages · local %s)", win, compact(n), off),
+		fmt.Sprintf("rhythm (last %dd · %s messages · local %s)", win, Compact(n), off),
 		fmt.Sprintf("  %s  (R=%.2f)", headline, r),
 		"  activity  " + spark(d.hours) + "  midnight -> midnight",
 		fmt.Sprintf("  busiest %s · quietest %s · active ~%dh/day", clock.Hour(busiest), clock.Hour(quietest), len(active(d.hours[:]))),

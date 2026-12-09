@@ -89,9 +89,6 @@ func dispatch(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-
-		lines, code := configcmd.Init(args[1:], now)
-		printLinesToCode(lines, code)
 		return 0
 	case "config":
 		return configCommand(args[1:], now)
