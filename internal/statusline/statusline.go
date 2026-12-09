@@ -163,22 +163,24 @@ func render(data map[string]any, now int64, bar barFunc) string {
 
 		if hasUsed && !(hasReset && int64(resetF) <= now) {
 
-			pctField := pct(rb.RoundToInt(min(max(used, 0), 1000)))
-			if used >= 100 {
-				pctField = pal.red + pctField + pal.reset
-			}
+			pctText := pct(rb.RoundToInt(min(max(used, 0), 1000)))
 			if hasReset {
 				reset := int64(resetF)
 				pace := prof.ElapsedFraction(reset-week, now, reset)
 				d := paceDelta(used, pace)
-				seg := pal.quiet("wk") + " " + bar(used/100.0, pace, d, pal) + " " + pctField +
+				look := needsYou(used, reset, now)
+				tint := d
+				if !look {
+					tint = min(d, 0)
+				}
+				seg := pal.quiet("wk") + " " + bar(used/100.0, pace, tint, pal) + " " + weekPct(pctText, used, look, pal) +
 					" " + pal.quiet(resetIn(reset-now))
-				if v := verdict(used, d, reset, now, pal); v != "" {
+				if v := verdict(used, d, look, reset, now, pal); v != "" {
 					seg += " " + v
 				}
 				wkGrp = append(wkGrp, seg)
 			} else {
-				wkGrp = append(wkGrp, pal.quiet("wk")+" "+pctField)
+				wkGrp = append(wkGrp, pal.quiet("wk")+" "+weekPct(pctText, used, false, pal))
 			}
 		}
 	}
@@ -214,9 +216,12 @@ func RenderCompact(data map[string]any, now int64) string {
 		reset := int64(resetF)
 		d := paceDelta(used, prof.ElapsedFraction(reset-week, now, reset))
 		if d >= 1 || d <= -1 {
-			if d > 0 {
+			switch {
+			case d > 0 && needsYou(used, reset, now):
 				parts = append(parts, fmt.Sprintf("%s+%d↑%s", pal.red, d, pal.reset))
-			} else {
+			case d > 0:
+				parts = append(parts, pal.quiet(fmt.Sprintf("+%d↑", d)))
+			default:
 				parts = append(parts, fmt.Sprintf("%s%d↓%s", pal.bar, d, pal.reset))
 			}
 		}
@@ -267,16 +272,32 @@ func paceDelta(used, paceFrac float64) int {
 	return rb.RoundToInt(min(max(used-paceFrac*100, -999), 999))
 }
 
-func verdict(used float64, d int, reset, now int64, pal palette) string {
+func needsYou(used float64, reset, now int64) bool {
+	return settings.Rules().PaceWarn(pool.GetPace(settings.Profile(), used, reset, now))
+}
+
+func weekPct(text string, used float64, look bool, pal palette) string {
+	switch {
+	case used >= 100:
+		return pal.red + text + pal.reset
+	case look:
+		return text
+	}
+	return pal.quiet(text)
+}
+
+func verdict(used float64, d int, look bool, reset, now int64, pal palette) string {
 	switch {
 	case used >= 100:
 		return ""
-	case d >= 1:
+	case d >= 1 && look:
 		return pal.red + fmt.Sprintf("%d%%↑", d) + pal.reset
+	case d >= 1:
+		return pal.quiet(fmt.Sprintf("%d%%↑", d))
 	case -d >= 1 && settings.Rules().BurnDown(pool.Window{Used: used, Reset: reset}, now):
 		return pal.yellow + fmt.Sprintf("%d%%↓", -d) + pal.reset
 	case d <= -1:
-		return fmt.Sprintf("%d%%↓", -d)
+		return pal.quiet(fmt.Sprintf("%d%%↓", -d))
 	}
 	return ""
 }

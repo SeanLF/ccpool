@@ -1015,3 +1015,14 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   A GUI terminal that keeps TERM_PROGRAM, HC_TERMINAL_ID and TERM=xterm-256color, such as a
   256-colour xterm opened from an app shell, still looks like the app; that is accepted, as for
   Rex.
+
+## 2026-12-08: The week turns red only when the pace warning fires
+
+- **Narrows:** "Ambient by default" (red whenever ahead of pace).
+- **Decision:** the week %, the `N%↑` figure and the over-pace part of the bar use colour only when
+  `pool.Rules.PaceWarn` is true: more than 3 points ahead with more than 12 hours to the reset,
+  the same rule as the mid-turn `warn` hook and `check`. A smaller lead, and any figure under pace,
+  stays dim. A used-up week stays red; a week that will forfeit pool at the reset stays yellow.
+- **Why:** at 1 point ahead the line was red most of the week, so red no longer meant "look". The
+  week % and the under-pace figure also printed at full strength in every state since the bar
+  redesign (d1b09be), against the "Ambient by default" rule; they are dim again.
