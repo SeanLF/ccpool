@@ -35,8 +35,6 @@ Runway       ·  lasts past the reset in 3d 10h
 
 ![The weekly bar in six cases: fresh week, under pace, on pace, ahead of pace, far ahead into the next days, and the pool used up](demo/cases.png)
 
-![ccpool statusline and status readout](demo/overview.png)
-
 ---
 
 ## Contents
@@ -87,10 +85,34 @@ make build && export PATH="$PWD:$PATH"
 ccpool init --apply                   # wires it into Claude Code; zero config, backup taken first
 ```
 
-![ccpool init dry-run](demo/init.png)
+```console
+$ ccpool init
+ccpool init -- wiring plan for ~/.claude/settings.json
+  and your ccpool settings in ~/.ccpool/ccpool.json
+  + statusLine             /opt/homebrew/bin/ccpool statusline
+      captures rate_limits + renders the pool line
+  + UserPromptSubmit hook  /opt/homebrew/bin/ccpool warn
+      warn the agent mid-turn on pace / 5h / context
+  + PostToolUse hook       /opt/homebrew/bin/ccpool warn
+      warn the agent mid-turn on pace / 5h / context
+  + skill checking-usage   ~/.claude/skills/checking-usage/SKILL.md
+      lets an agent check your pool budget via `ccpool check`
+  + clock                  24-hour
+      how times show in the statusline and reports
+  + pace                   Mon-Fri, 09:00-17:00
+      your work rhythm, from 2k messages in your last 30d of Claude Code use
+
+ccusage: `npx` found -> the $ value self-calibrates from a few days of usage history.
+pixel bar: on (ghostty)
+
+This is a DRY RUN -- nothing was written.
+Run `ccpool init --apply` to apply it (a timestamped backup is taken first).
+```
 
 `ccpool init` is the whole setup: it adds the `statusLine` command plus the mid-turn `warn` hooks to
-`~/.claude/settings.json`. It is **dry-run by default** (run it without `--apply` to see the exact
+`~/.claude/settings.json`, and saves your clock and work rhythm to `~/.ccpool/ccpool.json`. The rhythm
+comes from your last 30 days of Claude Code use: mostly weekdays or set hours paces your week to
+them, anything else stays 24/7, and a value you already set is kept. It is **dry-run by default** (run it without `--apply` to see the exact
 diff), **idempotent**, **never-clobber** (it merges alongside your other hooks, never replaces them),
 and **symlink-aware** (it follows a dotfiles-symlinked `settings.json` to the real target). Then use
 Claude Code as normal; the statusline self-populates ccpool's local store on every render.
@@ -158,8 +180,6 @@ WEEKLY   45% used  ·  resets in 3d 10h  (7d window)
 
 VERDICT  KEEP GOING -- 55% weekly left, session has room.
 ```
-
-![ccpool check verdict](demo/check.png)
 
 **`ccpool run -- <cmd>`** runs `<cmd>`, **downshifting subagent model/effort** when you're burning
 ahead of pace, so an unattended `/loop` or fan-out conserves the pool. It sets
