@@ -91,8 +91,10 @@ func TestVerdict(t *testing.T) {
 		left int64
 		want string
 	}{
-		{"under", 39, 7 * 86400 / 2, "11%↓"},
+		{"under", 39, 7 * 86400 / 2, pal.quiet("11%↓")},
 		{"over", 55, 7 * 86400 / 2, pal.red + "5%↑" + pal.reset},
+		{"slightly over", 52, 7 * 86400 / 2, pal.quiet("2%↑")},
+		{"over, but resets in hours", 99, 6 * 3600, pal.quiet("3%↑")},
 		{"on budget", 50, 7 * 86400 / 2, ""},
 		{"capped", 100, 7 * 86400 / 2, ""},
 		{"burn down", 50, 6 * 3600, pal.yellow + "46%↓" + pal.reset},
@@ -101,7 +103,7 @@ func TestVerdict(t *testing.T) {
 		now := reset - c.left
 		pace := float64(week-c.left) / week
 		d := paceDelta(c.used, pace)
-		if got := verdict(c.used, d, reset, now, pal); got != c.want {
+		if got := verdict(c.used, d, needsYou(c.used, reset, now), reset, now, pal); got != c.want {
 			t.Errorf("%s: verdict = %q, want %q (d=%d)", c.name, got, c.want, d)
 		}
 	}
@@ -154,7 +156,7 @@ func TestPaceDeltaClampsAbsurdValues(t *testing.T) {
 func TestVerdictOnAbsurdUsage(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	pal := loadPalette()
-	if got := verdict(-1e308, paceDelta(-1e308, 0.5), 1<<40, 0, pal); got != "999%↓" {
+	if got := verdict(-1e308, paceDelta(-1e308, 0.5), false, 1<<40, 0, pal); got != "999%↓" {
 		t.Errorf("verdict = %q, want 999%%↓", got)
 	}
 }
