@@ -22,7 +22,7 @@ const (
 )
 
 var (
-	builtin     = []string{"rex", "ghostty"}
+	builtin     = []string{"rex", "ghostty", "herdr-app"}
 	editorVars  = []string{"NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM"}
 	muxNames    = []string{"tmux", "herdr", "zellij", "screen"}
 	builtinTERM = map[string][]string{
@@ -45,8 +45,12 @@ func termKey() string {
 			return mv[1]
 		}
 	}
-	if os.Getenv("TERM") == "xterm-kitty" {
+	if termEnv() == "xterm-kitty" {
 		return "kitty"
+	}
+	if prog == "ghostty" && os.Getenv("HC_TERMINAL_ID") != "" && termEnv() == "xterm-256color" &&
+		os.Getenv("VTE_VERSION") == "" && os.Getenv("KONSOLE_VERSION") == "" {
+		return "herdr-app"
 	}
 	if inherited(prog) {
 		return ""
@@ -56,7 +60,7 @@ func termKey() string {
 
 func inherited(prog string) bool {
 	if want, ok := builtinTERM[prog]; ok {
-		t := os.Getenv("TERM")
+		t := termEnv()
 		if !slices.Contains(want, t) {
 			return true
 		}
@@ -88,6 +92,8 @@ func Detect() (string, State) {
 	return key, Untested
 }
 
+func termEnv() string { return strings.TrimSpace(os.Getenv("TERM")) }
+
 func OK() bool {
 	_, st := Detect()
 	return st == Builtin || st == Approved
@@ -98,7 +104,7 @@ func approved() []string {
 	if err != nil {
 		return nil
 	}
-	term := strings.TrimSpace(os.Getenv("TERM"))
+	term := termEnv()
 	var out []string
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		name, t, tagged := strings.Cut(line, "\t")
@@ -113,7 +119,7 @@ func approved() []string {
 var errBadTERM = errors.New("TERM is empty or has control characters")
 
 func CanApprove() error {
-	if t := strings.TrimSpace(os.Getenv("TERM")); t == "" || strings.ContainsFunc(t, unicode.IsControl) {
+	if t := termEnv(); t == "" || strings.ContainsFunc(t, unicode.IsControl) {
 		return errBadTERM
 	}
 	return nil
@@ -136,7 +142,7 @@ func Approve(key string) error {
 	if err != nil {
 		return err
 	}
-	_, werr := fmt.Fprintf(f, "%s\t%s\n", key, strings.TrimSpace(os.Getenv("TERM")))
+	_, werr := fmt.Fprintf(f, "%s\t%s\n", key, termEnv())
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}

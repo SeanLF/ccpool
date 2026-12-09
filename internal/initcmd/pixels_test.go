@@ -19,6 +19,7 @@ func clearPixelEnv(t *testing.T) {
 
 func TestPixelSetupDryRunNeverProbes(t *testing.T) {
 	clearPixelEnv(t)
+	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("TERM_PROGRAM", "wezterm")
 	var b bytes.Buffer
 	PixelSetup(false, &b)
@@ -27,5 +28,29 @@ func TestPixelSetupDryRunNeverProbes(t *testing.T) {
 	}
 	if _, err := os.Stat(paths.PixelTerminals()); err == nil {
 		t.Error("dry run wrote the approvals file")
+	}
+}
+
+func TestPixelSetupWithoutTERMNeverOffersTheProbe(t *testing.T) {
+	clearPixelEnv(t)
+	t.Setenv("TERM_PROGRAM", "WezTerm")
+	t.Setenv("TERM", "")
+	var b bytes.Buffer
+	PixelSetup(true, &b)
+	if got := b.String(); !strings.Contains(got, "can't check wezterm") || !strings.Contains(got, "Set TERM") || strings.Contains(got, "checking whether") {
+		t.Errorf("output = %q", got)
+	}
+	if _, err := os.Stat(paths.PixelTerminals()); !os.IsNotExist(err) {
+		t.Errorf("approvals file written: %v", err)
+	}
+}
+
+func TestPixelSetupDryRunWithoutTERM(t *testing.T) {
+	clearPixelEnv(t)
+	t.Setenv("TERM_PROGRAM", "WezTerm")
+	var b bytes.Buffer
+	PixelSetup(false, &b)
+	if got := b.String(); !strings.Contains(got, "can't check wezterm") || !strings.Contains(got, "Set TERM to a plain value") {
+		t.Errorf("output = %q", got)
 	}
 }

@@ -996,3 +996,22 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   kitty sets no version variable to gate on. Ghostty has had them in every release since 1.0.
   Zellij and screen don't set TERM_PROGRAM, so the old rule named the outer terminal and could
   never approve them.
+
+## 2026-12-08: The Herdr app draws the image; the Herdr TUI goes through the check
+
+- **Supersedes:** "a multiplexer is the terminal it names" for the Herdr app only.
+- **Decision:** a terminal with `TERM_PROGRAM=ghostty`, `TERM=xterm-256color` and
+  `HC_TERMINAL_ID` set is the Herdr desktop app, and draws the image with no check. The Herdr
+  TUI (`TERM_PROGRAM=herdr`) goes through `ccpool init --apply` like any multiplexer.
+- **Why:** the app renders with libghostty-vt, decodes Unicode placeholders itself, and answers
+  the Kitty query with OK, on by default since app 0.1.10; its core rewrites TERM_PROGRAM to
+  ghostty and sets HC_TERMINAL_ID. The TUI runs inside another terminal and redraws images there
+  without asking whether that terminal can draw them, so in Terminal.app or VS Code the bar would
+  be blank; the check stops that.
+- **Limits:** the app's version isn't visible to programs (TERM_PROGRAM_VERSION is the bundled
+  Ghostty's), so app builds before 0.1.10 would show a blank bar; the app updates itself, and
+  `CCPOOL_PIXELS=0` turns the image off. A terminal opened from an app shell keeps HC_TERMINAL_ID;
+  a VTE or Konsole variable, or a TERM other than xterm-256color, sends it to the text bar.
+  A GUI terminal that keeps TERM_PROGRAM, HC_TERMINAL_ID and TERM=xterm-256color, such as a
+  256-colour xterm opened from an app shell, still looks like the app; that is accepted, as for
+  Rex.

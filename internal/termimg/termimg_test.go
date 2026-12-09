@@ -79,7 +79,7 @@ func TestUploadFailsOnMissingTTY(t *testing.T) {
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"TERM_PROGRAM", "TERM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM", "CCPOOL_PIXELS", "CCPOOL_BAR_COLOR", "VTE_VERSION", "KONSOLE_VERSION"} {
+	for _, k := range []string{"TERM_PROGRAM", "TERM", "TMUX", "STY", "ZELLIJ", "HERDR_SESSION", "NVIM", "VIM_TERMINAL", "INSIDE_EMACS", "DVTM", "CCPOOL_PIXELS", "CCPOOL_BAR_COLOR", "VTE_VERSION", "KONSOLE_VERSION", "HC_TERMINAL_ID"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("CCPOOL_HOME", t.TempDir())
@@ -337,5 +337,43 @@ func TestApprovalToleratesCRLF(t *testing.T) {
 	}
 	if got := approved(); len(got) != 1 || got[0] != "wezterm" {
 		t.Errorf("approved = %q, want [wezterm]", got)
+	}
+}
+
+func TestHerdrAppIsBuiltInAndTheTUIIsChecked(t *testing.T) {
+	cases := []struct {
+		name    string
+		env     map[string]string
+		wantKey string
+		want    State
+	}{
+		{"herdr app", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-256color", "HC_TERMINAL_ID": "t3"}, "herdr-app", Builtin},
+		{"herdr tui", map[string]string{"TERM_PROGRAM": "herdr", "HERDR_SESSION": "s"}, "herdr", Untested},
+		{"gnome terminal opened from the herdr app", map[string]string{"TERM_PROGRAM": "ghostty", "HC_TERMINAL_ID": "t3", "VTE_VERSION": "7600"}, "", Blocked},
+		{"alacritty opened from the herdr app", map[string]string{"TERM_PROGRAM": "ghostty", "HC_TERMINAL_ID": "t3", "TERM": "alacritty"}, "", Blocked},
+		{"real ghostty", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty"}, "ghostty", Builtin},
+		{"ghostty name with generic TERM and no herdr core", map[string]string{"TERM_PROGRAM": "ghostty", "TERM": "xterm-256color"}, "", Blocked},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("TERM", "xterm-256color")
+			t.Setenv("HC_TERMINAL_ID", "")
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
+			if key, st := Detect(); key != c.wantKey || st != c.want {
+				t.Errorf("Detect() = %q %v, want %q %v", key, st, c.wantKey, c.want)
+			}
+		})
+	}
+}
+
+func TestPaddedTERMDetectsTheSameAsTrimmed(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("TERM_PROGRAM", "ghostty")
+	t.Setenv("TERM", "xterm-ghostty ")
+	if key, st := Detect(); key != "ghostty" || st != Builtin {
+		t.Errorf("Detect() = %q %v, want ghostty builtin", key, st)
 	}
 }

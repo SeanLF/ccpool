@@ -16,11 +16,12 @@ behaviour doesn't.
   only the overage is red, and its shade deepens with how far over you are.
 - When Claude Code sends no weekly reset time, the week shows only its percentage: with no
   reset there is no "today" to split the bar on.
-- In Rex and Ghostty, the week is drawn as a small image: exact heights, with today's column
-  split at the pace line. In any other terminal, run `ccpool init --apply` once: it checks whether
-  the terminal can show the image and turns it on if you confirm you see it. Terminals inside
-  tmux, Herdr, Zellij or screen are checked as that multiplexer, so the image shows only if it
-  passes. kitty needs the check too, since only 0.28 and later can show it.
+- In Rex, Ghostty and the Herdr app, the week is drawn as a small image: exact heights,
+  with today's column split at the pace line. In any other terminal, run `ccpool init --apply`
+  once: it checks whether the terminal can show the image and turns it on if you confirm you see
+  it. Terminals inside tmux, Zellij, screen or the Herdr TUI are checked as that multiplexer,
+  so the image shows only if it passes. kitty needs the check too, since only 0.28 and later can
+  show it.
   `CCPOOL_PIXELS=0` turns the image off.
 
 ## [0.4.1] - 2026-10-30

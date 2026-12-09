@@ -35,16 +35,16 @@ func PixelSetup(apply bool, out io.Writer) {
 	case termimg.Approved:
 		fmt.Fprintf(out, "pixel bar: on (%s, tested on this machine)\n", key)
 	case termimg.Untested:
+		if err := termimg.CanApprove(); err != nil {
+			fmt.Fprintf(out, "pixel bar: can't check %s (%v); using the text bar. Set TERM to a plain value and rerun `ccpool init --apply` to check.\n", name, err)
+			return
+		}
 		if !apply {
 			fmt.Fprintf(out, "pixel bar: untested in %s; `ccpool init --apply` checks whether it can show it\n", name)
 			return
 		}
 		if !isTTY(os.Stdin) || !isTTY(os.Stdout) {
 			fmt.Fprintf(out, "pixel bar: untested in %s; run `ccpool init --apply` in a terminal to check\n", name)
-			return
-		}
-		if err := termimg.CanApprove(); err != nil {
-			fmt.Fprintf(out, "pixel bar: can't check here (%v); using the text bar\n", err)
 			return
 		}
 		fmt.Fprintf(out, "pixel bar: checking whether %s can draw the week as an image...\n", name)
