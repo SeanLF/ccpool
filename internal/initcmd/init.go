@@ -191,6 +191,19 @@ func (pl plan) settingsChanges() bool { return pl.addStatusline || len(pl.addHoo
 
 func (pl plan) changes() bool { return pl.settingsChanges() || pl.skillAbsent || pl.config.Changed }
 
+func printUnfinished(pl plan, failed []string) {
+	fmt.Println("Not finished: " + strings.Join(failed, " and ") + " failed (see the error above).")
+	retry := "`ccpool init --apply`"
+	if pl.conflict && !pl.composeHost {
+		retry = "`ccpool init --apply` (add --replace-statusline to take over the statusLine)"
+	}
+	fix := "Fix it"
+	if len(failed) > 1 {
+		fix = "Fix them"
+	}
+	fmt.Println(fix + " and run " + retry + " again.")
+}
+
 func settingsNote(pl plan) string {
 	switch {
 	case pl.composeHost && !pl.settingsChanges():
@@ -496,12 +509,13 @@ func Run(args []string, now int64) error {
 	note := settingsNote(pl)
 	if !pl.changes() {
 		fmt.Println()
-		switch {
-		case note != "":
+		if note != "" {
 			fmt.Println(note)
+		}
+		switch {
 		case cfgFailed:
-			fmt.Println("Not finished: your ccpool settings file is unreadable (see the error above).")
-		default:
+			printUnfinished(pl, []string{"reading your ccpool settings"})
+		case note == "":
 			fmt.Println("Already set up -- nothing to change.")
 		}
 		preview(now)
@@ -512,6 +526,10 @@ func Run(args []string, now int64) error {
 		fmt.Println()
 		if note != "" {
 			fmt.Println(note)
+			fmt.Println()
+		}
+		if cfgFailed {
+			fmt.Println("Your ccpool settings file is unreadable, so --apply leaves it alone; fix or move it first.")
 			fmt.Println()
 		}
 		fmt.Println("This is a DRY RUN -- nothing was written.")
@@ -572,13 +590,13 @@ func Run(args []string, now int64) error {
 	}
 	var failed []string
 	if pl.skillAbsent && !skillInstalled {
-		failed = append(failed, "the "+skillName+" skill")
+		failed = append(failed, "installing the "+skillName+" skill")
 	}
 	if pl.config.Changed && !configSaved {
-		failed = append(failed, pl.config.Path)
+		failed = append(failed, "saving "+pl.config.Path)
 	}
 	if cfgFailed {
-		failed = append(failed, "your ccpool settings (the file is unreadable)")
+		failed = append(failed, "reading your ccpool settings")
 	}
 	switch {
 	case note != "":
@@ -588,8 +606,7 @@ func Run(args []string, now int64) error {
 	}
 	switch {
 	case len(failed) > 0:
-		fmt.Println("Not finished: " + strings.Join(failed, " and ") + " failed (see the error above).")
-		fmt.Println("Fix it and run `ccpool init --apply` again.")
+		printUnfinished(pl, failed)
 	case note != "" || pl.composeHost:
 	case pl.settingsChanges():
 		fmt.Println("You're set up: open Claude Code and it starts capturing your pool usage.")

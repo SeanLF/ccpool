@@ -120,3 +120,29 @@ func TestUnreadableConfigIsNotReportedAsSetUp(t *testing.T) {
 		t.Errorf("unreadable config reported as set up:\n%s", out)
 	}
 }
+
+func TestUnreadableConfigWithAStatusLineNoteStillSaysNotFinished(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "ccpool.json")
+	if err := os.WriteFile(cfg, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := runInitWith(t, map[string]string{"CCPOOL_CONFIG": cfg}, `{"statusLine":{"command":"npx ccstatusline"},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"/d/bin/ccpool warn"}]}],"PostToolUse":[{"hooks":[{"type":"command","command":"/d/bin/ccpool warn"}]}]}}`)
+	for _, want := range []string{"add the widget above", "Not finished"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestUnreadableConfigOnApplyIsNotFinished(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "ccpool.json")
+	if err := os.WriteFile(cfg, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := runInitWith(t, map[string]string{"CCPOOL_CONFIG": cfg}, `{"theme":"auto"}`, "--apply")
+	if strings.Contains(out, "You're set up") || !strings.Contains(out, "Not finished: reading your ccpool settings failed") {
+		t.Errorf("apply with an unreadable config:\n%s", out)
+	}
+}
