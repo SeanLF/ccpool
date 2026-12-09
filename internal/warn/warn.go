@@ -145,42 +145,42 @@ func ctxNear(cfg config, ctx float64, cw map[string]any) bool {
 }
 
 func paceText(used float64, p pool.Pace, prof profile.Config) string {
-	against := "of the week elapsed"
+	frame := "24/7"
 	if prof.Scheduled() {
-		against = "of your work-rhythm pace"
+		frame = "in your work hours"
 	}
 	return fmt.Sprintf(
-		"[usage-pace] WEEKLY pace: %d%% used vs ~%d%% "+against+" (~%dpts ahead; resets in %s). "+
-			"A PACE signal, NOT a stop order. If finishing the current task is cheaper than a clean handover, "+
-			"push through -- a cold restart pays to rebuild context. If you stop, commit what has landed; "+
-			"write no docs or handover notes. Running unattended, aim for a comfortable checkpoint as you near the limit, not the "+
-			"moment you cross pace. Run `ccpool check` before a big new push.",
-		rb.RoundToInt(used), rb.RoundToInt(p.ElapsedPct), rb.RoundToInt(p.Delta), fmtx.Dur(p.ToReset),
+		"[usage-pace] The weekly pool is %d%% used. Pace is %d%% now, %s, so you are %d points ahead. "+
+			"It resets in %s. This is a pace signal, not an order to stop. If finishing the current task "+
+			"costs less than a handover, finish it: a new session must rebuild the context. If you stop, "+
+			"commit the work that is done and do not write handover documents. In an unattended run, stop "+
+			"at a clean checkpoint before the limit, not when you pass pace. Run `ccpool check` before you "+
+			"start a large new task.",
+		rb.RoundToInt(used), rb.RoundToInt(p.ElapsedPct), frame, rb.RoundToInt(p.Delta), fmtx.Dur(p.ToReset),
 	)
 }
 
 func sessionText(fh pool.Window, now int64) string {
 	return fmt.Sprintf(
-		"[usage-session] 5h SESSION window at %d%% (resets in %s) -- you will auto-throttle soon. Land or "+
-			"checkpoint in-flight work before the pause. This is a short wait, not done for the week, if the "+
-			"weekly pool still has room.",
+		"[usage-session] The 5h window is %d%% used and resets in %s. Claude Code pauses this session "+
+			"soon. Finish or save the current step before the pause. If the weekly pool has room, this is "+
+			"a short wait: do not stop for the week.",
 		rb.RoundToInt(fh.Used), fmtx.Dur(fh.Reset-now),
 	)
 }
 
 func ctxText(ctx float64, cw map[string]any) string {
-	size := sizeStr(cw["context_window_size"])
+	where := "its context window"
+	if size := sizeStr(cw["context_window_size"]); size != "" {
+		where = "the " + size + " context window"
+	}
 	room := ""
 	if left, ok := ctxLeft(ctx, cw); ok && left > 0 {
 		room = " (~" + fmtx.Size(left) + " left)"
 	}
-	where := ""
-	if size != "" {
-		where = " of the " + size + " context window"
-	}
 	return fmt.Sprintf(
-		"[context] this session is at %d%%%s%s -- auto-compaction is near. Land or checkpoint important "+
-			"state now, and consider /compact at a clean point so it doesn't cut mid-task.",
+		"[context] This session uses %d%% of %s%s. Automatic compaction starts soon. Save important "+
+			"state now. At a clean point, run /compact so that compaction does not cut a task in the middle.",
 		rb.RoundToInt(ctx), where, room,
 	)
 }

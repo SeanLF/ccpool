@@ -1,1 +1,1 @@
-[usage-session] 5h SESSION window at 90% (resets in 1h 0m) -- you will auto-throttle soon. Land or checkpoint in-flight work before the pause. This is a short wait, not done for the week, if the weekly pool still has room.
+[usage-session] The 5h window is 90% used and resets in 1h 0m. Claude Code pauses this session soon. Finish or save the current step before the pause. If the weekly pool has room, this is a short wait: do not stop for the week.
