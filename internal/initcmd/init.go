@@ -195,7 +195,7 @@ func settingsNote(pl plan) string {
 	switch {
 	case pl.composeHost && !pl.settingsChanges():
 		return "settings.json is already fine -- just add the widget above and ccpool renders in your line."
-	case pl.conflict:
+	case pl.conflict && !pl.composeHost:
 		return "The statusLine points at a non-ccpool command, so ccpool can't capture rate_limits.\n" +
 			"Run `ccpool init --apply --replace-statusline` to take it over (your current one is\n" +
 			"backed up first)."
@@ -511,6 +511,9 @@ func Run(args []string, now int64) error {
 		}
 		fmt.Println("This is a DRY RUN -- nothing was written.")
 		switch {
+		case pl.conflict && !pl.composeHost && pl.settingsChanges():
+			fmt.Println("`ccpool init --apply` applies the rest but leaves the statusLine as it is")
+			fmt.Println("(a timestamped backup of settings.json is taken first).")
 		case pl.conflict && !pl.composeHost:
 			fmt.Println("`ccpool init --apply` applies the rest but leaves the statusLine as it is.")
 		case pl.settingsChanges():
@@ -560,6 +563,8 @@ func Run(args []string, now int64) error {
 		fmt.Println("Saved your settings to " + pl.config.Path)
 	}
 	switch {
+	case pl.skillAbsent && !skillInstalled, pl.config.Changed && !configSaved:
+		fmt.Println("Not finished: a step above failed (see the error). Fix it and run `ccpool init --apply` again.")
 	case note != "":
 		fmt.Println(note)
 	case pl.composeHost:

@@ -9,7 +9,15 @@ import (
 
 func runInit(t *testing.T, settings string, args ...string) string {
 	t.Helper()
+	return runInitSkills(t, "", settings, args...)
+}
+
+func runInitSkills(t *testing.T, skills, settings string, args ...string) string {
+	t.Helper()
 	dir := t.TempDir()
+	if skills == "" {
+		skills = filepath.Join(dir, "skills")
+	}
 	settingsPath := filepath.Join(dir, "settings.json")
 	if err := os.WriteFile(settingsPath, []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
@@ -19,9 +27,12 @@ func runInit(t *testing.T, settings string, args ...string) string {
 	t.Setenv("CCPOOL_DB", filepath.Join(dir, "ccpool.db"))
 	t.Setenv("CCPOOL_CONFIG", filepath.Join(dir, "ccpool.json"))
 	t.Setenv("CCPOOL_PROJECTS", filepath.Join(dir, "projects"))
-	t.Setenv("CCPOOL_SKILLS_DIR", filepath.Join(dir, "skills"))
+	t.Setenv("CCPOOL_SKILLS_DIR", skills)
 	t.Setenv("CCPOOL_CCUSAGE_CMD", "ccpool-no-such-cmd-zzz")
-	out, _ := captureStdout(func() error { return Run(args, 1_710_000_000) })
+	out, code := captureStdout(func() error { return Run(args, 1_710_000_000) })
+	if code != 0 {
+		t.Fatalf("Run exited %d:\n%s", code, out)
+	}
 	return out
 }
 
@@ -44,5 +55,29 @@ func TestApplyKeepsTheTakeoverNoteWhileAddingHooks(t *testing.T) {
 	}
 	if strings.Contains(out, "You're set up") {
 		t.Errorf("claims set up while the statusLine is foreign:\n%s", out)
+	}
+}
+
+func TestComposeHostWithoutHooksGetsTheWidgetLineNotATakeover(t *testing.T) {
+	out := runInit(t, `{"statusLine":{"command":"npx ccstatusline"}}`, "--apply")
+	if strings.Contains(out, "--replace-statusline") {
+		t.Errorf("told a compose host to take over its statusLine:\n%s", out)
+	}
+	if !strings.Contains(out, "Add the ccstatusline widget above") {
+		t.Errorf("no widget line in:\n%s", out)
+	}
+}
+
+func TestFailedSkillInstallIsNotReportedAsSetUp(t *testing.T) {
+	old := skillContent
+	skillContent = []byte("---\nname: checking-usage\n---\n")
+	t.Cleanup(func() { skillContent = old })
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := runInitSkills(t, blocker, `{"statusLine":{"command":"/d/bin/ccpool statusline"},"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"/d/bin/ccpool warn"}]}],"PostToolUse":[{"hooks":[{"type":"command","command":"/d/bin/ccpool warn"}]}]}}`, "--apply")
+	if strings.Contains(out, "You're set up") || !strings.Contains(out, "Not finished") {
+		t.Errorf("failed skill install reported as set up:\n%s", out)
 	}
 }
