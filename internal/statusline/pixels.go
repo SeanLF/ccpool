@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -26,16 +27,23 @@ const (
 	pixCol = 40
 
 	pixRefresh = 60
+
+	pixColW   = 30.0
+	pixRadius = 3.0
+	pixKnobW  = 38.0
+	pixKnobH  = 18.0
+	pixRim    = 3.5
 )
 
 var ttyLookup = termimg.TTYPath
 
 var (
-	pixNeutral = color.NRGBA{178, 178, 178, 255}
-	pixDim     = color.NRGBA{100, 100, 100, 255}
-	pixLight   = color.NRGBA{245, 245, 245, 255}
-	pixDark    = color.NRGBA{30, 30, 30, 255}
-	pixTrack   = color.NRGBA{205, 205, 205, 58}
+	pixNeutral    = color.NRGBA{150, 150, 150, 255}
+	pixDim        = color.NRGBA{128, 128, 128, 255}
+	pixLight      = color.NRGBA{250, 250, 250, 255}
+	pixDark       = color.NRGBA{24, 24, 24, 255}
+	pixTrack      = color.NRGBA{128, 128, 128, 41}
+	pixTrackToday = color.NRGBA{128, 128, 128, 66}
 )
 
 func pixelBarAt(now int64) barFunc {
@@ -82,66 +90,117 @@ func sentRecently(marker, key string, now int64) bool {
 
 func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 	img := image.NewNRGBA(image.Rect(0, 0, pixW, pixH))
-	rect := func(x0, y0, x1, y1 int, c color.NRGBA) {
-		for y := max(y0, 0); y < min(y1, pixH); y++ {
-			for x := max(x0, 0); x < min(x1, pixW); x++ {
-				img.SetNRGBA(x, y, c)
+	fill := func(x0, y0, x1, y1, r float64, c color.NRGBA, lo, hi float64) {
+		lo, hi = max(y0, lo, 0), min(y1, hi, pixH)
+		for y := int(lo); y < int(math.Ceil(hi)); y++ {
+			for x := int(max(x0, 0)); x < int(math.Ceil(min(x1, pixW))); x++ {
+				n := 0
+				for sy := range 4 {
+					for sx := range 4 {
+						px, py := float64(x)+(float64(sx)+0.5)/4, float64(y)+(float64(sy)+0.5)/4
+						qx, qy := min(max(px, x0+r), x1-r), min(max(py, y0+r), y1-r)
+						if px >= x0 && px <= x1 && py >= lo && py <= hi && (px-qx)*(px-qx)+(py-qy)*(py-qy) <= r*r {
+							n++
+						}
+					}
+				}
+				if n > 0 {
+					img.SetNRGBA(x, y, over(img.NRGBAAt(x, y), c, math.Round(float64(n)/2)/8))
+				}
 			}
 		}
 	}
-	over := pixNeutral
+	shape := func(x0, y0, x1, y1, r float64, c color.NRGBA) { fill(x0, y0, x1, y1, r, c, 0, pixH) }
+	ahead := pixNeutral
 	if d >= 1 {
 		c := tintRGB(d)
-		over = color.NRGBA{c[0], c[1], c[2], 255}
+		ahead = color.NRGBA{c[0], c[1], c[2], 255}
 	}
 	pk := -1
-	paceY := pixH
+	paceY := float64(pixH)
 	if paceFrac >= 0 {
 		pk = min(int(paceFrac*days), days-1)
-		paceY = pixH - rb.RoundToInt((paceFrac*days-float64(pk))*pixH)
-	}
-	if pk >= 0 {
-		rect(pk*pixCol+4, 0, (pk+1)*pixCol-4, pixH, pixTrack)
+		paceY = pixH - float64(rb.RoundToInt((paceFrac*days-float64(pk))*pixH))
 	}
 	for k := range days {
-		x0, x1 := k*pixCol+4, (k+1)*pixCol-4
+		mid := float64(k*pixCol) + pixCol/2
+		x0, x1 := mid-pixColW/2, mid+pixColW/2
 		f := min(max(usedFrac*days-float64(k), 0), 1)
+		switch {
+		case k == pk:
+			shape(x0, 0, x1, pixH, pixRadius, pixTrackToday)
+		case f > 0 && f < 1:
+			shape(x0, 0, x1, pixH, pixRadius, pixTrack)
+		}
 		if f <= 0 {
 			if k <= pk {
-				rect(x0, pixH-4, x1, pixH, pixDim)
+				shape(x0, pixH-5, x1, pixH, 2.5, pixDim)
 			} else {
-				mid := (x0 + x1) / 2
-				rect(mid-5, pixH-11, mid+5, pixH-1, pixDim)
+				shape(mid-4.5, pixH-10, mid+4.5, pixH-1, 4.5, pixDim)
 			}
 			continue
 		}
-		top := pixH - max(rb.RoundToInt(f*pixH), 2)
-		if f < 1 && k != pk {
-			rect(x0, 0, x1, top, pixTrack)
-		}
+		top := float64(pixH - max(rb.RoundToInt(f*pixH), 3))
 		switch {
 		case k < pk:
-			rect(x0, top, x1, pixH, pixNeutral)
+			shape(x0, top, x1, pixH, pixRadius, pixNeutral)
 		case k == pk:
-			rect(x0, max(top, paceY), x1, pixH, pixNeutral)
-			if top < paceY {
-				rect(x0, top, x1, paceY, over)
-			}
+			fill(x0, top, x1, pixH, pixRadius, pixNeutral, paceY, pixH)
+			fill(x0, top, x1, pixH, pixRadius, ahead, 0, paceY)
 		default:
-			rect(x0, top, x1, pixH, over)
+			shape(x0, top, x1, pixH, pixRadius, ahead)
 		}
 	}
 	if pk >= 0 {
-		x0, x1 := pk*pixCol+1, (pk+1)*pixCol-1
-		rect(x0, paceY-7, x1, paceY-3, pixDark)
-		rect(x0, paceY-3, x1, paceY+3, pixLight)
-		rect(x0, paceY+3, x1, paceY+7, pixDark)
+		cx := float64(pk*pixCol) + pixCol/2
+		cy := min(max(paceY, pixKnobH/2), pixH-pixKnobH/2)
+		shape(cx-pixKnobW/2, cy-pixKnobH/2, cx+pixKnobW/2, cy+pixKnobH/2, pixKnobH/2, pixDark)
+		w, h := pixKnobW-2*pixRim, pixKnobH-2*pixRim
+		shape(cx-w/2, cy-h/2, cx+w/2, cy+h/2, h/2, pixLight)
 	}
 	var buf bytes.Buffer
-	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&buf, img); err != nil {
+	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&buf, paletted(img)); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func over(dst, src color.NRGBA, cov float64) color.NRGBA {
+	sa := float64(src.A) / 255 * cov
+	da := float64(dst.A) / 255
+	a := sa + da*(1-sa)
+	if a == 0 {
+		return color.NRGBA{}
+	}
+	mix := func(s, d uint8) uint8 { return uint8(math.Round((float64(s)*sa + float64(d)*da*(1-sa)) / a)) }
+	return color.NRGBA{mix(src.R, dst.R), mix(src.G, dst.G), mix(src.B, dst.B), uint8(math.Round(a * 255))}
+}
+
+func paletted(img *image.NRGBA) image.Image {
+	idx := map[color.NRGBA]uint8{}
+	var pal color.Palette
+	b := img.Bounds()
+	out := image.NewPaletted(b, nil)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			c := img.NRGBAAt(x, y)
+			if c.A == 0 {
+				c = color.NRGBA{}
+			}
+			i, ok := idx[c]
+			if !ok {
+				if len(pal) == 256 {
+					return img
+				}
+				i = uint8(len(pal))
+				idx[c] = i
+				pal = append(pal, c)
+			}
+			out.Pix[out.PixOffset(x, y)] = i
+		}
+	}
+	out.Palette = pal
+	return out
 }
 
 func SampleBar() ([]byte, error) { return drawBar(0.64, 0.536, 10) }

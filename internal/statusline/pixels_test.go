@@ -27,7 +27,7 @@ func TestDrawBarSplitsTodayAtPace(t *testing.T) {
 		r, g, b, _ := img.At(x, y).RGBA()
 		return [3]uint32{r >> 8, g >> 8, b >> 8}
 	}
-	neutral := [3]uint32{178, 178, 178}
+	neutral := [3]uint32{uint32(pixNeutral.R), uint32(pixNeutral.G), uint32(pixNeutral.B)}
 	c := tintRGB(10)
 	red := [3]uint32{uint32(c[0]), uint32(c[1]), uint32(c[2])}
 	today := 3*pixCol + pixCol/2
@@ -179,6 +179,50 @@ func TestDrawBarTracksTodaysHeadroomOnly(t *testing.T) {
 	for _, k := range []int{4, 6} {
 		if a := alpha(k); a != 0 {
 			t.Errorf("day %d top alpha = %d, want empty", k, a)
+		}
+	}
+}
+
+func TestDrawBarMarksPaceWithAPill(t *testing.T) {
+	raw, err := drawBar(0.40, 0.33, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pace := 0.33
+	pk := int(pace * days)
+	cx := pk*pixCol + pixCol/2
+	cy := pixH - int((pace*days-float64(pk))*pixH)
+	at := func(x, y int) [3]uint32 {
+		r, g, b, _ := img.At(x, y).RGBA()
+		return [3]uint32{r >> 8, g >> 8, b >> 8}
+	}
+	light := [3]uint32{uint32(pixLight.R), uint32(pixLight.G), uint32(pixLight.B)}
+	dark := [3]uint32{uint32(pixDark.R), uint32(pixDark.G), uint32(pixDark.B)}
+	if got := at(cx, cy); got != light {
+		t.Errorf("pill core = %v, want %v", got, light)
+	}
+	for _, y := range []int{cy - int(pixKnobH)/2 + 1, cy + int(pixKnobH)/2 - 1} {
+		if got := at(cx, y); got != dark {
+			t.Errorf("pill rim at y=%d = %v, want %v", y, got, dark)
+		}
+	}
+}
+
+func TestDrawBarFitsOneTTYWrite(t *testing.T) {
+	for _, c := range []struct {
+		used, pace float64
+		d          int
+	}{{0.15, 0.19, -4}, {0.36, 0.33, 0}, {0.40, 0.33, 7}, {0.64, 0.536, 10}, {1, 0.99, 12}} {
+		raw, err := drawBar(c.used, c.pace, c.d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(raw) > 700 {
+			t.Errorf("%+v: PNG is %d bytes, want 700 or less so the upload fits one non-blocking tty write", c, len(raw))
 		}
 	}
 }
