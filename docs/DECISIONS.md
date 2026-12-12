@@ -1028,3 +1028,34 @@ Claude Code statusline and judged by the user; the rejected options are listed s
 - **Why:** at 1 point ahead the line was red most of the week, so red no longer meant "look". The
   week % and the under-pace figure also printed at full strength in every state since the bar
   redesign (d1b09be), against the "Ambient by default" rule; they are dim again.
+
+## 2026-12-11: The image bar marks pace with a pill, not stripes
+
+- **Decision:** in the image bar, today's pace point is a white pill with a black border (38x18 px
+  of the 280x84 image, 3.5 px rim), centred on today's column and overhanging it by 4 px a side;
+  always shown. Columns are 30 px wide with 3 px corners in grey 150; the track is grey 128 at
+  ~26% alpha in today's column (~16% in a partly filled day); empty past days are a short grey
+  128 baseline and future days a round dot. The red past pace is unchanged. The text bar is
+  unchanged.
+- **Why:** the image can't know the background (Claude Code's theme is `auto` and the statusline
+  can't query the terminal). The old dark/light/dark stripes lost their light middle on a white
+  background and read as two black lines, and the old greys (178 fill, near-white track) were
+  ~2:1 on white against ~10:1 on black. A closed pill reads as a dark ring on white and a white
+  bead on dark; grey 150 and a mid-grey track sit about as far from white as from black. The
+  overhang lets the pill's rim meet the background, so it reads even over the faint track.
+- **How:** chosen by the user from design rounds with agy (Gemini 4 Hydrogen) and Fable; this is
+  Fable's "A. Pill refined". An earlier version cut a transparent divider through the column at
+  pace; the pill covered nearly all of it, so it was dropped.
+- **Size:** the PNG is written as an indexed-colour (palette) PNG, with antialiasing rounded to
+  8 coverage steps. The upload is a non-blocking write to Claude Code's tty: an RGBA PNG of ~900
+  bytes came back short and the statusline fell back to the text bar. Hard edges fit as RGBA but
+  drew a lumpy 3.5 px rim, which the user rejected. Palette plus 8 steps keeps every case at or
+  under ~605 bytes (0.5.0's bar was ~475); a test holds them at 700 or less. Rex drew the
+  palette PNG live.
+- **Rejected:** a claude.ai-style horizontal bar (the user prefers the 7 day columns), a blue
+  marker or dot, a pill coloured by guessing the theme, triangles in several shapes and
+  placements, a circle, hiding the marker while red shows, LED bricks, a ghost "pace shadow"
+  tower, a diamond pin, a side wedge, an outlined "vessel" for today (with or without wider
+  today and narrower history), a grey "eyelet" ring, and the moonshots: a sliding week under a
+  fixed pin ("Drift"), a run-dry forecast ("Runway", liked but too clever), a burn-up chart and a
+  staircase.
