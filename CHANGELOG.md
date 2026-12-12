@@ -9,6 +9,15 @@ behaviour doesn't.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-11
+
+### Fixed
+
+- The image bar reads in light themes. The pace mark was dark, light and dark stripes, which on a
+  white background showed as two black lines; it is now a white pill with a black border, wider
+  than today's column, so it reads on light and dark backgrounds alike. The grey fill and today's
+  track are darker, so they no longer fade out on white, and days still to come are round dots.
+
 ## [0.5.0] - 2026-12-10
 
 ### Changed
