@@ -13,6 +13,9 @@ behaviour doesn't.
 
 - The SQLite store is built with the `modernc.org/libc` version that `modernc.org/sqlite` is tested
   against (v1.80.1). 0.5.0 and 0.5.1 shipped a newer one (v1.83.0), which SQLite's docs warn against.
+- `rhythm`, and the pace `init` saves, put each message in the hour your clock showed when you sent
+  it. After a daylight-saving change, messages from before it landed an hour off, and in half-hour
+  time zones such as India's half of them did.
 
 ## [0.5.1] - 2026-12-11
 
