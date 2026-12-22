@@ -16,6 +16,8 @@ behaviour doesn't.
 - `rhythm`, and the pace `init` saves, put each message in the hour your clock showed when you sent
   it. After a daylight-saving change, messages from before it landed an hour off, and in half-hour
   time zones such as India's half of them did.
+- `init` names the file when a step fails, offers `--replace-statusline` only for the statusLine, and
+  no longer says to fix an unreadable settings file before `--apply`, which wires the rest without it.
 
 ## [0.5.1] - 2026-12-11
 
