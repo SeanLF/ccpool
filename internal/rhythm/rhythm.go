@@ -46,8 +46,6 @@ func scan(now int64) (res scanResult) {
 	defer func() { _ = recover() }()
 
 	lt := time.Unix(now, 0).In(time.Local)
-	_, offSec := lt.Zone()
-	offH := floorDiv(offSec, 3600)
 	today := time.Date(lt.Year(), lt.Month(), lt.Day(), 0, 0, 0, 0, time.UTC)
 	win := window()
 
@@ -87,7 +85,7 @@ func scan(now int64) (res scanResult) {
 		go func(pr *scanResult) {
 			defer wg.Done()
 			for p := range jobs {
-				scanFile(p, offH, today, win, pr)
+				scanFile(p, today, win, pr)
 			}
 		}(&parts[w])
 	}
@@ -105,7 +103,7 @@ func scan(now int64) (res scanResult) {
 	return res
 }
 
-func scanFile(path string, offH int, today time.Time, win int, res *scanResult) {
+func scanFile(path string, today time.Time, win int, res *scanResult) {
 	defer func() { _ = recover() }()
 
 	f, err := os.Open(path)
@@ -117,36 +115,37 @@ func scanFile(path string, offH int, today time.Time, win int, res *scanResult) 
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 	for sc.Scan() {
-		y, mo, dd, h, ok := lineTS(sc.Bytes())
+		ts, ok := lineTS(sc.Bytes())
 		if !ok {
 			continue
 		}
-		roll := floorDiv(h+offH, 24)
-		date := time.Date(y, time.Month(mo), dd, 0, 0, 0, 0, time.UTC).AddDate(0, 0, roll)
+		local := ts.In(time.Local)
+		date := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 		diff := int(today.Sub(date) / (24 * time.Hour))
 		if diff < 0 || diff > win {
 			continue
 		}
-		res.hours[floorMod(h+offH, 24)]++
+		res.hours[local.Hour()]++
 		res.wdays[int(date.Weekday())]++
 		res.n++
 	}
 }
 
-func lineTS(line []byte) (y, mo, dd, h int, ok bool) {
+func lineTS(line []byte) (ts time.Time, ok bool) {
 	for {
 		i := bytes.Index(line, tsLit)
 		if i < 0 {
 			return
 		}
 		p := line[i+len(tsLit):]
-		if len(p) >= 14 && p[4] == '-' && p[7] == '-' && p[10] == 'T' && p[13] == ':' {
+		if len(p) >= 16 && p[4] == '-' && p[7] == '-' && p[10] == 'T' && p[13] == ':' {
 			y, ok1 := asciiInt(p[0:4])
 			mo, ok2 := asciiInt(p[5:7])
 			dd, ok3 := asciiInt(p[8:10])
 			h, ok4 := asciiInt(p[11:13])
-			if ok1 && ok2 && ok3 && ok4 {
-				return y, mo, dd, h, true
+			mi, ok5 := asciiInt(p[14:16])
+			if ok1 && ok2 && ok3 && ok4 && ok5 {
+				return time.Date(y, time.Month(mo), dd, h, mi, 0, 0, time.UTC), true
 			}
 		}
 		line = p
