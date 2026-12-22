@@ -14,4 +14,4 @@
 - mistake: A test ran git under the commit hook's GIT_DIR, committed into the real repo and set core.bare.
 - mistake: The commit hook resolved an empty package list and passed, testing only the repo root.
 - mistake: go get -u raised modernc.org/libc past the version modernc.org/sqlite is built against, and it shipped.
-  check: TestLibcMatchesSqlite compares go.mod with sqlite's own go.mod.
+  check: TestModerncMatchesSqlite compares go.mod with sqlite's own go.mod.
