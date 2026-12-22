@@ -9,21 +9,25 @@ behaviour doesn't.
 
 ## [Unreleased]
 
-### Fixed
-
-- The SQLite store is built with the `modernc.org/libc` version that `modernc.org/sqlite` is tested
-  against (v1.80.1). 0.5.0 and 0.5.1 shipped a newer one (v1.83.0), which SQLite's docs warn against.
-- `rhythm`, and the pace `init` saves, put each message in the hour your clock showed when you sent
-  it. After a daylight-saving change, messages from before it landed an hour off, and in half-hour
-  time zones such as India's half of them did.
-- `init` names the file when a step fails, offers `--replace-statusline` only for the statusLine, and
-  no longer says to fix an unreadable settings file before `--apply`, which wires the rest without it.
-
 ### Changed
 
-- In the image bar, every day up to today with budget left has the same faded background, so the run
-  of faded days is what you could have used by now. Dots are only the days to come, and the dashes
-  are gone.
+- The image bar separates "behind" from "not yet". Every day up to today with budget left has the
+  same faded background, so faded columns are what you could have used by now; a dot is a day still
+  to come. Before, only today and a partly used day were faded, at two strengths, and the other
+  unused days were dashes. The text bar is unchanged.
+
+### Fixed
+
+- `rhythm`, and the pace `init` saves, count each message in the hour your clock showed when you sent
+  it. For about a month after a daylight-saving change, older messages were counted an hour off; in
+  half-hour time zones such as India's, about half of all messages were, all year. If `init` saved
+  your work hours for you, check them with `ccpool config show`.
+- When a step of `ccpool init` fails, the closing message names the file. It suggests
+  `--replace-statusline` only for the statusLine, and the dry run no longer tells you to fix an
+  unreadable settings file first: `--apply` sets up the rest without it.
+- SQLite is built with the exact support libraries its authors test it with (`modernc.org/libc`
+  v1.80.1 and `modernc.org/memory` v1.12.1). 0.5.0 and 0.5.1 shipped newer ones, which SQLite's Go
+  package warns against for `libc`. No problem from this is known.
 
 ## [0.5.1] - 2026-12-11
 
