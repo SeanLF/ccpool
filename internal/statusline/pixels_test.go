@@ -160,26 +160,46 @@ func TestPixelMarkersArePerTerminal(t *testing.T) {
 	}
 }
 
-func TestDrawBarTracksTodaysHeadroomOnly(t *testing.T) {
-	raw, err := drawBar(0.45, 0.50, -5)
-	if err != nil {
-		t.Fatal(err)
+func TestDrawBarShowsOnlyADotForEachUnstartedDay(t *testing.T) {
+	cases := []struct {
+		name       string
+		pace       float64
+		todaysDots bool
+	}{
+		{"marker high in today", 0.80, true},
+		{"marker resting on today's dot", 0.746, false},
 	}
-	img, err := png.Decode(bytes.NewReader(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	alpha := func(k int) uint32 {
-		_, _, _, a := img.At(k*pixCol+pixCol/2, 2).RGBA()
-		return a >> 8
-	}
-	if a := alpha(3); a == 0 || a == 255 {
-		t.Errorf("today's headroom alpha = %d, want a faint track", a)
-	}
-	for _, k := range []int{4, 6} {
-		if a := alpha(k); a != 0 {
-			t.Errorf("day %d top alpha = %d, want empty", k, a)
-		}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			raw, err := drawBar(0.20, c.pace, -50)
+			if err != nil {
+				t.Fatal(err)
+			}
+			img, err := png.Decode(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			painted := func(x, y int) bool {
+				_, _, _, a := img.At(x, y).RGBA()
+				return a != 0
+			}
+			for k := 1; k < days; k++ {
+				mid := k*pixCol + pixCol/2
+				if painted(mid, 2) {
+					t.Errorf("day %d has a background above its use", k)
+				}
+				if k == 1 {
+					continue
+				}
+				if painted(mid-12, pixH-3) {
+					t.Errorf("day %d has a dash along the bottom", k)
+				}
+				want := k != 5 || c.todaysDots
+				if got := painted(mid, pixH-3); got != want {
+					t.Errorf("day %d dot = %v, want %v", k, got, want)
+				}
+			}
+		})
 	}
 }
 

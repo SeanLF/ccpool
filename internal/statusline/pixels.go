@@ -33,17 +33,18 @@ const (
 	pixKnobW  = 38.0
 	pixKnobH  = 18.0
 	pixRim    = 3.5
+	pixDotR   = 4.5
+	pixDotTop = pixH - 10.0
+	pixDotGap = 3.0
 )
 
 var ttyLookup = termimg.TTYPath
 
 var (
-	pixNeutral    = color.NRGBA{150, 150, 150, 255}
-	pixDim        = color.NRGBA{128, 128, 128, 255}
-	pixLight      = color.NRGBA{250, 250, 250, 255}
-	pixDark       = color.NRGBA{24, 24, 24, 255}
-	pixTrack      = color.NRGBA{128, 128, 128, 41}
-	pixTrackToday = color.NRGBA{128, 128, 128, 66}
+	pixNeutral = color.NRGBA{150, 150, 150, 255}
+	pixDim     = color.NRGBA{128, 128, 128, 255}
+	pixLight   = color.NRGBA{250, 250, 250, 255}
+	pixDark    = color.NRGBA{24, 24, 24, 255}
 )
 
 func pixelBarAt(now int64) barFunc {
@@ -122,21 +123,14 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 		pk = min(int(paceFrac*days), days-1)
 		paceY = pixH - float64(rb.RoundToInt((paceFrac*days-float64(pk))*pixH))
 	}
+	knobY := min(max(paceY, pixKnobH/2), pixH-pixKnobH/2)
 	for k := range days {
 		mid := float64(k*pixCol) + pixCol/2
 		x0, x1 := mid-pixColW/2, mid+pixColW/2
 		f := min(max(usedFrac*days-float64(k), 0), 1)
-		switch {
-		case k == pk:
-			shape(x0, 0, x1, pixH, pixRadius, pixTrackToday)
-		case f > 0 && f < 1:
-			shape(x0, 0, x1, pixH, pixRadius, pixTrack)
-		}
 		if f <= 0 {
-			if k <= pk {
-				shape(x0, pixH-5, x1, pixH, 2.5, pixDim)
-			} else {
-				shape(mid-4.5, pixH-10, mid+4.5, pixH-1, 4.5, pixDim)
+			if k != pk || knobY+pixKnobH/2 < pixDotTop-pixDotGap {
+				shape(mid-pixDotR, pixDotTop, mid+pixDotR, pixDotTop+2*pixDotR, pixDotR, pixDim)
 			}
 			continue
 		}
@@ -153,10 +147,9 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 	}
 	if pk >= 0 {
 		cx := float64(pk*pixCol) + pixCol/2
-		cy := min(max(paceY, pixKnobH/2), pixH-pixKnobH/2)
-		shape(cx-pixKnobW/2, cy-pixKnobH/2, cx+pixKnobW/2, cy+pixKnobH/2, pixKnobH/2, pixDark)
+		shape(cx-pixKnobW/2, knobY-pixKnobH/2, cx+pixKnobW/2, knobY+pixKnobH/2, pixKnobH/2, pixDark)
 		w, h := pixKnobW-2*pixRim, pixKnobH-2*pixRim
-		shape(cx-w/2, cy-h/2, cx+w/2, cy+h/2, h/2, pixLight)
+		shape(cx-w/2, knobY-h/2, cx+w/2, knobY+h/2, h/2, pixLight)
 	}
 	var buf bytes.Buffer
 	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&buf, paletted(img)); err != nil {

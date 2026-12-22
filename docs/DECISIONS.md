@@ -1059,3 +1059,15 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   today and narrower history), a grey "eyelet" ring, and the moonshots: a sliding week under a
   fixed pin ("Drift"), a run-dry forecast ("Runway", liked but too clever), a burn-up chart and a
   staircase.
+
+## 2026-12-22: The image bar shows a dot for every unstarted day, and no tracks
+
+- **Narrows:** "The image bar marks pace with a pill" (the track and the baseline only).
+- **Decision:** in the image bar, a cell with no use in it is a round dot, before or after today, and
+  no cell has a grey track. Today's dot is left out while the pill rests on it, since the two would
+  touch. The pill, the fill and the red are unchanged.
+- **Why:** the user found the track behind today ugly and the dashes unneeded. The pill alone says
+  where today is, so the dash-or-dot difference carried nothing.
+- **Text bar unchanged:** it has no pill, so its `▁` against `·` is still what shows where today is.
+- **Rejected in the same round:** full-height empty columns, and seven cells filling sideways with a
+  vertical marker, with or without the gap to pace coloured. The user prefers the columns.

@@ -19,6 +19,11 @@ behaviour doesn't.
 - `init` names the file when a step fails, offers `--replace-statusline` only for the statusLine, and
   no longer says to fix an unreadable settings file before `--apply`, which wires the rest without it.
 
+### Changed
+
+- The image bar is plainer: every day's worth you have not started is a dot, and the grey background
+  behind today and a partly used day is gone.
+
 ## [0.5.1] - 2026-12-11
 
 ### Fixed
