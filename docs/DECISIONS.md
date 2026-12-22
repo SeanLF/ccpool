@@ -1067,7 +1067,7 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   a grey 128 track at ~26% alpha, one strength for all. A cell after today with no use is a dot. The
   dashes are gone. The pill, the fill and the red are unchanged.
 - **Why:** the track sat behind today and the partly used day only, at two strengths, and looked like
-  a mistake. Now faded means "could have been used by now" and a dot means "not yet".
+  a mistake. Now faded up to the pill means "could have been used by now" and a dot means "not yet".
 - **Prior art (read in source, 2026-12-22):** claude-hud, ccstatusline, claude-powerline and CodexBar
   all draw the unused part evenly along the whole bar; the last three can mark pace in it. None
   tells "behind" from "not yet", so the dots stay.
