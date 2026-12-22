@@ -160,18 +160,21 @@ func TestPixelMarkersArePerTerminal(t *testing.T) {
 	}
 }
 
-func TestDrawBarShowsOnlyADotForEachUnstartedDay(t *testing.T) {
+func TestDrawBarFadesUnusedDaysUpToTodayAndDotsTheRest(t *testing.T) {
+	const full, faded, dot = "full", "faded", "dot"
 	cases := []struct {
 		name       string
-		pace       float64
-		todaysDots bool
+		used, pace float64
+		d          int
+		want       [days]string
 	}{
-		{"marker high in today", 0.80, true},
-		{"marker resting on today's dot", 0.746, false},
+		{"far under pace", 0.20, 0.746, -54, [days]string{full, faded, faded, faded, faded, faded, dot}},
+		{"fresh week", 0, 0.05, -5, [days]string{faded, dot, dot, dot, dot, dot, dot}},
+		{"past pace into tomorrow", 0.64, 0.536, 10, [days]string{full, full, full, full, faded, dot, dot}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			raw, err := drawBar(0.20, c.pace, -50)
+			raw, err := drawBar(c.used, c.pace, c.d)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -179,24 +182,23 @@ func TestDrawBarShowsOnlyADotForEachUnstartedDay(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			painted := func(x, y int) bool {
+			alpha := func(x, y int) uint32 {
 				_, _, _, a := img.At(x, y).RGBA()
-				return a != 0
+				return a >> 8
 			}
-			for k := 1; k < days; k++ {
+			for k, want := range c.want {
 				mid := k*pixCol + pixCol/2
-				if painted(mid, 2) {
-					t.Errorf("day %d has a background above its use", k)
+				got := "empty"
+				switch top := alpha(mid, 2); {
+				case top == 255:
+					got = full
+				case top == uint32(pixTrack.A):
+					got = faded
+				case top == 0 && alpha(mid, pixH-5) == 255 && alpha(mid-12, pixH-3) == 0:
+					got = dot
 				}
-				if k == 1 {
-					continue
-				}
-				if painted(mid-12, pixH-3) {
-					t.Errorf("day %d has a dash along the bottom", k)
-				}
-				want := k != 5 || c.todaysDots
-				if got := painted(mid, pixH-3); got != want {
-					t.Errorf("day %d dot = %v, want %v", k, got, want)
+				if got != want {
+					t.Errorf("day %d is %s, want %s", k, got, want)
 				}
 			}
 		})

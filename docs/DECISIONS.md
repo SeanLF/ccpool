@@ -1060,14 +1060,22 @@ Claude Code statusline and judged by the user; the rejected options are listed s
   fixed pin ("Drift"), a run-dry forecast ("Runway", liked but too clever), a burn-up chart and a
   staircase.
 
-## 2026-12-22: The image bar shows a dot for every unstarted day, and no tracks
+## 2026-12-22: The image bar fades every unused day up to today
 
 - **Narrows:** "The image bar marks pace with a pill" (the track and the baseline only).
-- **Decision:** in the image bar, a cell with no use in it is a round dot, before or after today, and
-  no cell has a grey track. Today's dot is left out while the pill rests on it, since the two would
-  touch. The pill, the fill and the red are unchanged.
-- **Why:** the user found the track behind today ugly and the dashes unneeded. The pill alone says
-  where today is, so the dash-or-dot difference carried nothing.
+- **Decision:** in the image bar, a cell that is not full and is either up to today or partly used has
+  a grey 128 track at ~26% alpha, one strength for all. A cell after today with no use is a dot. The
+  dashes are gone. The pill, the fill and the red are unchanged.
+- **Why:** the track sat behind today and the partly used day only, at two strengths, and looked like
+  a mistake. Now faded means "could have been used by now" and a dot means "not yet".
+- **Prior art (read in source, 2026-12-22):** claude-hud, ccstatusline, claude-powerline and CodexBar
+  all draw the unused part evenly along the whole bar; the last three can mark pace in it. None
+  tells "behind" from "not yet", so the dots stay.
 - **Text bar unchanged:** it has no pill, so its `▁` against `·` is still what shows where today is.
-- **Rejected in the same round:** full-height empty columns, and seven cells filling sideways with a
-  vertical marker, with or without the gap to pace coloured. The user prefers the columns.
+- **Goal, in the user's words:** "a quick visual indicator". The numbers beside it carry the
+  precision.
+- **Rejected in the same rounds:** no tracks at all, with a dot for every unstarted day; tracks on all
+  seven; cells or columns filling sideways with a vertical marker, with or without the gap to pace
+  coloured; a white dot for today in place of the pill; a stream whose width is the spend rate; moon
+  phases; a tilting horizon; a strap from use to pace; two rings; no bar at all; and no pill with the
+  whole fill in the verdict colour (too flashy: only use past pace turns red).
