@@ -1069,5 +1069,10 @@ Claude Code statusline and judged by the user; the rejected options are listed s
 - **Why:** the user found the track behind today ugly and the dashes unneeded. The pill alone says
   where today is, so the dash-or-dot difference carried nothing.
 - **Text bar unchanged:** it has no pill, so its `▁` against `·` is still what shows where today is.
-- **Rejected in the same round:** full-height empty columns, and seven cells filling sideways with a
-  vertical marker, with or without the gap to pace coloured. The user prefers the columns.
+- **Goal, in the user's words:** "a quick visual indicator". The numbers beside it carry the
+  precision.
+- **Rejected in the same rounds:** full-height empty columns; cells or columns filling sideways with
+  a vertical marker, with or without the gap to pace coloured; a white dot for today in place of the
+  pill; a stream whose width is the spend rate; moon phases; a tilting horizon; a strap from use to
+  pace; two rings; no bar at all; and no pill with the whole fill in the verdict colour (too flashy:
+  only use past pace turns red).
