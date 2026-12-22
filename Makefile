@@ -33,7 +33,7 @@ arch: ## import-layer check
 	go tool go-arch-lint check
 
 ast: ## ast-grep rules: no prose comments, no clock reads outside main.go
-	uvx --quiet --from ast-grep-cli==0.39.6 ast-grep scan
+	uvx --quiet --from ast-grep-cli==0.51.4 ast-grep scan
 
 # Pinned like the Go tools; uvx fetches it once and caches it. The schema rejects placeholder checks.
 ledger: ## validate the mistakes ledger
