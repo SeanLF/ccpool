@@ -21,8 +21,9 @@ behaviour doesn't.
 
 ### Changed
 
-- The image bar is plainer: every day's worth you have not started is a dot, and the grey background
-  behind today and a partly used day is gone.
+- In the image bar, every day up to today with budget left has the same faded background, so the run
+  of faded days is what you could have used by now. Dots are only the days to come, and the dashes
+  are gone.
 
 ## [0.5.1] - 2026-12-11
 

@@ -35,7 +35,6 @@ const (
 	pixRim    = 3.5
 	pixDotR   = 4.5
 	pixDotTop = pixH - 10.0
-	pixDotGap = 3.0
 )
 
 var ttyLookup = termimg.TTYPath
@@ -45,6 +44,7 @@ var (
 	pixDim     = color.NRGBA{128, 128, 128, 255}
 	pixLight   = color.NRGBA{250, 250, 250, 255}
 	pixDark    = color.NRGBA{24, 24, 24, 255}
+	pixTrack   = color.NRGBA{128, 128, 128, 66}
 )
 
 func pixelBarAt(now int64) barFunc {
@@ -128,10 +128,14 @@ func drawBar(usedFrac, paceFrac float64, d int) ([]byte, error) {
 		mid := float64(k*pixCol) + pixCol/2
 		x0, x1 := mid-pixColW/2, mid+pixColW/2
 		f := min(max(usedFrac*days-float64(k), 0), 1)
+		if f <= 0 && k > pk {
+			shape(mid-pixDotR, pixDotTop, mid+pixDotR, pixDotTop+2*pixDotR, pixDotR, pixDim)
+			continue
+		}
+		if f < 1 {
+			shape(x0, 0, x1, pixH, pixRadius, pixTrack)
+		}
 		if f <= 0 {
-			if k != pk || knobY+pixKnobH/2 < pixDotTop-pixDotGap {
-				shape(mid-pixDotR, pixDotTop, mid+pixDotR, pixDotTop+2*pixDotR, pixDotR, pixDim)
-			}
 			continue
 		}
 		top := float64(pixH - max(rb.RoundToInt(f*pixH), 3))
