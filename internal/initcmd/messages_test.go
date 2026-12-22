@@ -102,10 +102,14 @@ func TestFailedStepKeepsTheTakeoverNote(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := runInitSkills(t, blocker, `{"statusLine":{"command":"my-bar.sh"}}`, "--apply")
-	for _, want := range []string{"can't capture rate_limits.", "Not finished"} {
+	failed := "Not finished: installing " + filepath.Join(blocker, skillName, "SKILL.md") + " failed."
+	for _, want := range []string{"can't capture rate_limits.", failed} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
+	}
+	if _, retry, _ := strings.Cut(out, "Not finished"); strings.Contains(retry, "--replace-statusline") {
+		t.Errorf("offers the takeover as a fix for the skill:\n%s", out)
 	}
 }
 
@@ -142,7 +146,23 @@ func TestUnreadableConfigOnApplyIsNotFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := runInitWith(t, map[string]string{"CCPOOL_CONFIG": cfg}, `{"theme":"auto"}`, "--apply")
-	if strings.Contains(out, "You're set up") || !strings.Contains(out, "Not finished: reading your ccpool settings failed") {
+	if strings.Contains(out, "You're set up") || !strings.Contains(out, "Not finished: reading "+cfg+" failed.") {
 		t.Errorf("apply with an unreadable config:\n%s", out)
+	}
+}
+
+func TestDryRunWithAnUnreadableConfigOffersTheRestNow(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "ccpool.json")
+	if err := os.WriteFile(cfg, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := runInitWith(t, map[string]string{"CCPOOL_CONFIG": cfg}, `{"theme":"auto"}`)
+	for _, want := range []string{"can't read " + cfg, "`ccpool init --apply` applies the rest", "`ccpool config init --apply --force`"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "first.") {
+		t.Errorf("tells the user to fix the config before applying:\n%s", out)
 	}
 }
