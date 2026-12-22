@@ -9,12 +9,14 @@ behaviour doesn't.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-22
+
 ### Changed
 
 - The image bar separates "behind" from "not yet". Every day up to today with budget left has the
-  same faded background, so faded columns are what you could have used by now; a dot is a day still
-  to come. Before, only today and a partly used day were faded, at two strengths, and the other
-  unused days were dashes. The text bar is unchanged.
+  same faded background, so up to the pill, faded is what you could have used by now; a dot is a day
+  still to come. Before, only today and a partly used day were faded, at two strengths, and unused
+  days before today were dashes. The text bar is unchanged.
 
 ### Fixed
 
@@ -24,7 +26,7 @@ behaviour doesn't.
   your work hours for you, check them with `ccpool config show`.
 - When a step of `ccpool init` fails, the closing message names the file. It suggests
   `--replace-statusline` only for the statusLine, and the dry run no longer tells you to fix an
-  unreadable settings file first: `--apply` sets up the rest without it.
+  unreadable `~/.ccpool/ccpool.json` first: `--apply` sets up the rest without it.
 - SQLite is built with the exact support libraries its authors test it with (`modernc.org/libc`
   v1.80.1 and `modernc.org/memory` v1.12.1). 0.5.0 and 0.5.1 shipped newer ones, which SQLite's Go
   package warns against for `libc`. No problem from this is known.

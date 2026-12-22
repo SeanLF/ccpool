@@ -246,7 +246,8 @@ Everything is dim while it's fine; a value lights up (yellow, then red) when it 
 - `wk`: the week as 7 cells, each a day's worth, filled in order as you use it, with a tick where
   pace is now. More than 3 points ahead of pace (with over 12 hours to the reset), the use past the
   tick turns red, faint at first and deeper the further ahead you are, and `5%↑` says by how many
-  points (the same rule as `ccpool check`). Dim dots are days' worth not yet used.
+  points (the same rule as `ccpool check`). Unused days up to today are faded (`▁` in the
+  text bar); dots are days still to come.
 
 ---
 
